@@ -21,7 +21,7 @@ static func construire(m) -> Control:
 	if Reseau.moi.has("c"):
 		droite.add_child(_banniere(s))
 	if Reseau.est_hote():
-		droite.add_child(_reglages_hote(m, s))
+		droite.add_child(reglages(m, s))
 	else:
 		droite.add_child(_reglages_client(m, s))
 	h.add_child(droite)
@@ -101,7 +101,6 @@ static func _banniere(s: Dictionary) -> Control:
 		else:
 			b.tooltip_text = coul.nom
 			b.pressed.connect(func():
-				Sons.jouer("clic")
 				Reseau.demander("s_couleur", [c]))
 		grille.add_child(b)
 	v.add_child(grille)
@@ -123,7 +122,7 @@ static func _banniere(s: Dictionary) -> Control:
 	return W.cadre(v)
 
 
-static func _reglages_hote(m, s: Dictionary) -> Control:
+static func reglages(m, s: Dictionary, animateur := false) -> Control:
 	var o: Dictionary = s.get("options", {})
 	var v := W.vbox(10)
 	v.add_child(W.titre("Règles de la partie", 22))
@@ -136,7 +135,6 @@ static func _reglages_hote(m, s: Dictionary) -> Control:
 		c.button_pressed = o.get(cle, true)
 		c.tooltip_text = opt[2]
 		c.toggled.connect(func(oui):
-			Sons.jouer("clic")
 			Reseau.hote("options", {cle: oui}))
 		v.add_child(c)
 		var aide := W.paragraphe(opt[2], "Doux", 14)
@@ -146,23 +144,31 @@ static func _reglages_hote(m, s: Dictionary) -> Control:
 	v.add_child(W.separateur())
 	var grim := W.bouton("Grimoire : %d / %d quêtes actives" % [s.get("actives", 0), s.get("total_quetes", 0)], func(): Fenetres.grimoire(m))
 	v.add_child(grim)
-	var joue := CheckBox.new()
-	joue.text = "Je joue aussi (je reçois une quête)"
-	joue.button_pressed = Reseau.moi.has("c")
-	joue.toggled.connect(func(oui):
-		if oui and Reseau.profil.pseudo.strip_edges() == "":
-			Reseau.profil.pseudo = "Hôte"
-		Reseau.hote("participer", oui))
-	v.add_child(joue)
+	if not animateur:
+		var joue := CheckBox.new()
+		joue.text = "Je joue aussi (je reçois une quête)"
+		joue.button_pressed = Reseau.moi.has("c")
+		joue.toggled.connect(func(oui):
+			if oui and Reseau.profil.pseudo.strip_edges() == "":
+				Reseau.profil.pseudo = "Hôte"
+			Reseau.hote("participer", oui))
+		v.add_child(joue)
+	if not Reseau.clients_test.is_empty():
+		var ajout := W.bouton("Ouvrir un client de test de plus (%d ouverts)" % Reseau.clients_test.size(), func():
+			Reseau.ajouter_client_test()
+			m.rendre())
+		ajout.disabled = s.get("joueurs", []).size() >= Reseau.MAX_JOUEURS
+		v.add_child(ajout)
 	v.add_child(W.espace(0, 6))
 	var nb: int = s.get("joueurs", []).size()
 	var dist := W.bouton("Distribuer les quêtes", func():
-		Sons.jouer("quete")
 		Reseau.hote("distribuer"), "BoutonPrincipal", 20)
 	dist.disabled = nb < 2
 	v.add_child(dist)
-	v.add_child(W.bouton("Fermer le salon", func():
-		m.confirmer("Fermer le salon ?", "Tous les joueurs seront déconnectés.", "Fermer", func():
+	var quitter := "Quitter le mode animateur" if animateur else ("Fermer le salon de test" if not Reseau.clients_test.is_empty() else "Fermer le salon")
+	var detail := "La liste des joueurs et le Panthéon restent enregistrés sur ce PC pour la prochaine fois." if animateur else "Tous les joueurs seront déconnectés (les clients de test seront fermés)."
+	v.add_child(W.bouton(quitter, func():
+		m.confirmer(quitter + " ?", detail, "Quitter", func():
 			Reseau.quitter()
 			m.aller("accueil"), true), "BoutonDanger"))
 	return W.cadre(v)

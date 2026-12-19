@@ -11,8 +11,9 @@ signal ordre_secret(texte: String)
 signal salons_maj
 signal quitte(raison: String)
 signal info(texte: String)
+signal ordre_animateur(c: int, texte: String) # mode animateur : un ordre secret à montrer à ce joueur
 
-const VERSION := "1.0"
+var VERSION: String = str(ProjectSettings.get_setting("application/config/version", "1.0"))
 const PORT_JEU := 41235
 const PORT_DECOUVERTE := 41234
 const MAX_JOUEURS := 24
@@ -39,6 +40,11 @@ var _recherche := 0.0
 var _connexion_depuis := -1
 var _fichier_profil := "user://profil.cfg"
 var _local := false # --local : tout reste sur ce PC (tests), sans toucher au pare-feu
+var _local_ligne := false
+var animateur := false # mode animateur hors ligne : pas de réseau, l'animateur voit toutes les quêtes
+var clients_test: Array = [] # PID des clients de test lancés par ce PC
+var auto_rejoindre := "" # --rejoindre=IP : client de test qui se connecte tout seul
+var numero_test := 0
 
 
 func _ready() -> void:
@@ -47,6 +53,11 @@ func _ready() -> void:
 			_fichier_profil = "user://profil_%s.cfg" % a.substr(9).validate_filename()
 		elif a == "--local":
 			_local = true
+			_local_ligne = true
+		elif a.begins_with("--rejoindre="):
+			auto_rejoindre = a.substr(12)
+		elif a.begins_with("--client-test="):
+			numero_test = int(a.substr(14))
 	_charger_profil()
 	multiplayer.peer_disconnected.connect(func(id): if serveur: serveur.deconnexion(id))
 	multiplayer.connected_to_server.connect(_sur_connecte)
@@ -106,6 +117,48 @@ func heberger(nom_salon: String, joue: bool, reprendre: bool) -> String:
 	return ""
 
 
+## Mode animateur : une partie sur ce seul PC, sans réseau, avec des joueurs virtuels.
+func animer(reprendre: bool) -> String:
+	_vider()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	animateur = true
+	serveur = Serveur.new(self, "Partie animée", reprendre, true)
+	en_ligne = true
+	serveur.maj_tous()
+	return ""
+
+
+## Mode test : héberge un salon réservé à ce PC et ouvre des clients de test dans d'autres fenêtres.
+func tester(nb_clients: int, joue: bool) -> String:
+	_local = true
+	var err := heberger("Salon de test", joue, false)
+	if err != "":
+		_local = _local_ligne
+		return err
+	for i in nb_clients:
+		ajouter_client_test()
+	return ""
+
+
+func ajouter_client_test() -> void:
+	var n := clients_test.size() + 1
+	var args := PackedStringArray()
+	if not OS.has_feature("template"):
+		args.append_array(["--path", ProjectSettings.globalize_path("res://")])
+	var decalage := 36 * ((n - 1) % 12)
+	args.append_array(["--resolution", "1024x640", "--position", "%d,%d" % [60 + decalage, 60 + decalage],
+		"--", "--local", "--profil=test%d" % n, "--rejoindre=127.0.0.1", "--client-test=%d" % n])
+	var pid := OS.create_process(OS.get_executable_path(), args)
+	if pid > 0:
+		clients_test.append(pid)
+
+
+func arreter_clients_test() -> void:
+	for pid in clients_test:
+		OS.kill(pid)
+	clients_test.clear()
+
+
 func rejoindre(ip: String) -> String:
 	ip = ip.strip_edges()
 	if not ip.is_valid_ip_address():
@@ -128,6 +181,9 @@ func _sur_connecte() -> void:
 
 func quitter() -> void:
 	_connexion_depuis = -1
+	arreter_clients_test()
+	animateur = false
+	_local = _local_ligne
 	if serveur:
 		serveur.sauver()
 		serveur = null

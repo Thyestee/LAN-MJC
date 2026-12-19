@@ -8,6 +8,7 @@ const Salon := preload("res://scripts/ecran_salon.gd")
 const Partie := preload("res://scripts/ecran_partie.gd")
 const Jugement := preload("res://scripts/ecran_jugement.gd")
 const Fenetres := preload("res://scripts/fenetres.gd")
+const Animateur := preload("res://scripts/ecran_animateur.gd")
 
 var vue_locale := "accueil" # hors ligne : accueil, rejoindre ou connexion
 var a_jour: Array[Callable] = [] # appelées à chaque image (chrono, comptes à rebours)
@@ -32,6 +33,12 @@ func _ready() -> void:
 	Reseau.ordre_secret.connect(_sur_ordre)
 	Reseau.quitte.connect(_sur_quitte)
 	Reseau.info.connect(message)
+	Reseau.ordre_animateur.connect(func(c, texte): Animateur.annoncer_ordre(self, c, texte))
+	if Reseau.numero_test > 0:
+		DisplayServer.window_set_title("LAN MJC — Client de test %d" % Reseau.numero_test)
+		Reseau.profil.pseudo = "Testeur %d" % Reseau.numero_test
+	if Reseau.auto_rejoindre != "" and Reseau.rejoindre(Reseau.auto_rejoindre) == "":
+		vue_locale = "connexion"
 	rendre()
 	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--auto")) and ResourceLoader.exists("res://tests/auto.gd"):
 		add_child(load("res://tests/auto.gd").new())
@@ -186,31 +193,19 @@ func _maj_entete() -> void:
 		b.queue_free()
 	_outils.add_child(_outil("Panthéon", func(): Fenetres.pantheon(self)))
 	_outils.add_child(_outil("Règles", func(): Fenetres.regles(self)))
-	var son := _outil("Sons", func():
-		Sons.actifs = not Sons.actifs
-		Sons.sauver()
-		_maj_entete(), Sons.actifs)
-	son.tooltip_text = "Musiques et bruitages"
-	_outils.add_child(son)
-	var voix := _outil("Voix", func():
-		Sons.voix_active = not Sons.voix_active
-		Sons.sauver()
-		if not Sons.voix_active:
-			Sons.taire()
-		elif not Sons.voix_dispo():
-			message("Aucune voix française n’est installée sur ce PC : le narrateur restera muet.")
-		else:
-			Sons.dire("Le narrateur est prêt.")
-		_maj_entete(), Sons.voix_active)
-	voix.tooltip_text = "Le narrateur lit les coups du destin à voix haute."
-	_outils.add_child(voix)
 	var plein := _outil("Plein écran", func():
 		var actif := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if actif else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		_maj_entete.call_deferred())
 	plein.tooltip_text = "F11"
 	_outils.add_child(plein)
-	if Reseau.est_hote():
+	if Reseau.animateur:
+		_statut.text = "Mode animateur, hors ligne\nTu vois les quêtes de tous les joueurs"
+	elif not Reseau.clients_test.is_empty():
+		_statut.text = "Mode test : salon réservé à ce PC\n%d client(s) de test ouverts" % Reseau.clients_test.size()
+	elif Reseau.numero_test > 0:
+		_statut.text = "Client de test %d" % Reseau.numero_test
+	elif Reseau.est_hote():
 		var ips := Reseau.adresses_locales()
 		_statut.text = "Tu héberges « %s »\nAdresse de ce PC : %s" % [Reseau.salon.get("nom", ""), ", ".join(ips) if ips else "inconnue"]
 	elif Reseau.en_ligne:
@@ -249,9 +244,9 @@ func rendre() -> void:
 		"attente":
 			ecran = Menus.attente(self)
 		"salon":
-			ecran = Salon.construire(self)
+			ecran = Animateur.salon(self) if Reseau.animateur else Salon.construire(self)
 		"revelation":
-			ecran = Partie.revelation(self)
+			ecran = Animateur.revelation(self) if Reseau.animateur else Partie.revelation(self)
 		"jeu":
 			ecran = Partie.jeu(self)
 		"jugement":
@@ -347,7 +342,6 @@ func _sur_evenement(ev: Dictionary) -> void:
 	DisplayServer.window_request_attention()
 	var corps := W.vbox(12)
 	if ev.type == "debut":
-		Sons.jouer("destin")
 		var haut := W.label("COUP DU DESTIN", "Titre", 16)
 		haut.add_theme_color_override("font_color", T.ROUGE)
 		haut.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -361,18 +355,14 @@ func _sur_evenement(ev: Dictionary) -> void:
 			corps.add_child(d)
 		var m := modale("", corps, 720)
 		bouton_modale(m, "Compris", Callable(), "BoutonPrincipal")
-		get_tree().create_timer(1.7).timeout.connect(func(): Sons.dire("Coup du destin ! %s. %s" % [ev.titre, W.voix(ev.texte)]))
 	else:
-		Sons.jouer("fin")
 		corps.add_child(W.riche("[center]%s[/center]" % W.bb(ev.texte), 20))
 		var m := modale("Fin : " + ev.titre, corps, 620)
 		bouton_modale(m, "Compris", Callable(), "BoutonPrincipal")
-		get_tree().create_timer(1.2).timeout.connect(func(): Sons.dire(W.voix(ev.texte)))
 
 
 func _sur_ordre(texte: String) -> void:
 	DisplayServer.window_request_attention()
-	Sons.jouer("ordre")
 	var corps := W.vbox(12)
 	var avert := W.paragraphe("Toi seul vois cet ordre. Ne le montre à personne… et n’oublie pas d’en réclamer la récompense au Jugement.", "Doux", 16)
 	avert.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

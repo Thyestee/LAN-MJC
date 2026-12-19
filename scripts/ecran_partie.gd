@@ -4,6 +4,7 @@ extends RefCounted
 const T := preload("res://scripts/theme_wc3.gd")
 const W := preload("res://scripts/widgets.gd")
 const Salon := preload("res://scripts/ecran_salon.gd")
+const Animateur := preload("res://scripts/ecran_animateur.gd")
 
 
 static func _mes_quetes(avec_changement: bool) -> Control:
@@ -21,7 +22,6 @@ static func _mes_quetes(avec_changement: bool) -> Control:
 			h.alignment = BoxContainer.ALIGNMENT_END
 			var index := i
 			h.add_child(W.bouton("Changer cette quête", func():
-				Sons.jouer("sceau")
 				Reseau.demander("s_changer", [index]), "", 14))
 			pied = h
 		v.add_child(W.carte_quete(q, pied))
@@ -59,7 +59,6 @@ static func revelation(m) -> Control:
 			moi_lu = j.lu
 	if Reseau.moi.has("c"):
 		var b := W.bouton("J’ai lu mes quêtes" if not moi_lu else "Quêtes lues ✓", func():
-			Sons.jouer("sceau")
 			Reseau.demander("s_lu"), "BoutonPrincipal", 18)
 		b.disabled = moi_lu
 		var hb := W.hbox()
@@ -105,7 +104,7 @@ static func jeu(m) -> Control:
 
 	# Colonne de gauche : l'orbe du temps et le destin.
 	var gauche := W.vbox(16)
-	gauche.custom_minimum_size.x = 300
+	gauche.custom_minimum_size.x = 280
 	var horloge := W.vbox(10)
 	horloge.add_child(W.titre("Le temps", 22))
 	var orbe := W.Orbe.new()
@@ -138,8 +137,12 @@ static func jeu(m) -> Control:
 	var centre := W.vbox(12)
 	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	centre.size_flags_stretch_ratio = 1.6
-	centre.add_child(W.titre("Tes quêtes", 24))
-	centre.add_child(_mes_quetes(false))
+	if Reseau.animateur:
+		centre.add_child(W.titre("Les quêtes de tous", 24))
+		centre.add_child(Animateur.toutes_quetes(m))
+	else:
+		centre.add_child(W.titre("Tes quêtes", 24))
+		centre.add_child(_mes_quetes(false))
 	h.add_child(centre)
 
 	# Droite : joueurs et chroniques.

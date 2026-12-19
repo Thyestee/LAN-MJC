@@ -87,7 +87,7 @@ static func bb(t: String) -> String:
 	return res + echappe(_typo(t.substr(debut)))
 
 
-## Même texte pour la voix du narrateur.
+## Même texte en clair, sans mise en forme (les couleurs deviennent « Rouge (pseudo) »).
 static func voix(t: String) -> String:
 	var res := ""
 	var debut := 0
@@ -179,7 +179,6 @@ static func bouton(texte: String, action: Callable, variante := "", taille := 0)
 		b.add_theme_font_size_override("font_size", taille)
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(func():
-		Sons.jouer("clic")
 		action.call())
 	return b
 

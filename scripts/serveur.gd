@@ -5,11 +5,15 @@ extends RefCounted
 
 const Donnees := preload("res://scripts/donnees.gd")
 const FICHIER_PARTIE := "user://partie_en_cours.dat"
+const FICHIER_ANIMATION := "user://partie_animee.dat" # mode animateur, hors ligne
 const FICHIER_HOTE := "user://hote.cfg"
 const CLE := "LAN-MJC|quetes-secretes|v1"
 const FREQUENCES := {"rare": [12.0, 16.0], "normal": [8.0, 12.0], "frequent": [5.0, 8.0]}
 
 var r: Node
+var hors_ligne := false # mode animateur : joueurs virtuels sur ce seul PC, l'animateur voit tout
+var _fichier := FICHIER_PARTIE
+var _prochain_virtuel := 1000
 var id := ""
 var nom := ""
 var phase := "salon" # salon, revelation, jeu, jugement, resultats
@@ -27,8 +31,10 @@ var _dernier_tic := 0
 var _dernier_sync := 0
 
 
-func _init(reseau: Node, nom_salon: String, reprendre: bool) -> void:
+func _init(reseau: Node, nom_salon: String, reprendre: bool, animation := false) -> void:
 	r = reseau
+	hors_ligne = animation
+	_fichier = _chemin(animation)
 	nom = nom_salon
 	id = "%08x" % randi()
 	for q in Donnees.QUETES:
@@ -37,15 +43,27 @@ func _init(reseau: Node, nom_salon: String, reprendre: bool) -> void:
 	_charger_hote()
 	if reprendre:
 		_charger_partie()
+	if hors_ligne and phase == "salon":
+		# Mode animateur : on retrouve la bande de joueurs de la dernière fois.
+		var cfg := ConfigFile.new()
+		cfg.load(FICHIER_HOTE)
+		for j in cfg.get_value("animateur", "joueurs", []):
+			var peer := _prochain_virtuel
+			_prochain_virtuel += 1
+			rejoindre(peer, "v%d" % peer, j.pseudo, j.c, r.VERSION)
 
 
-static func partie_a_reprendre() -> bool:
-	return FileAccess.file_exists(FICHIER_PARTIE)
+static func _chemin(animation: bool) -> String:
+	return FICHIER_ANIMATION if animation else FICHIER_PARTIE
 
 
-static func oublier_partie() -> void:
-	if FileAccess.file_exists(FICHIER_PARTIE):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(FICHIER_PARTIE))
+static func partie_a_reprendre(animation := false) -> bool:
+	return FileAccess.file_exists(_chemin(animation))
+
+
+static func oublier_partie(animation := false) -> void:
+	if FileAccess.file_exists(_chemin(animation)):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_chemin(animation)))
 
 
 func annonce() -> Dictionary:
@@ -188,6 +206,11 @@ func etat_public() -> Dictionary:
 
 func maj_tous() -> void:
 	r.diffuser("r_salon", [etat_public()])
+	if hors_ligne and phase == "salon":
+		var cfg := ConfigFile.new()
+		cfg.load(FICHIER_HOTE)
+		cfg.set_value("animateur", "joueurs", _fiches().map(func(f): return {"c": f.c, "pseudo": f.pseudo}))
+		cfg.save(FICHIER_HOTE)
 
 
 func _envoyer_tout(f) -> void:
@@ -502,6 +525,8 @@ func declencher() -> void:
 		cibles[0].ordres.push_front({"texte": ordre, "t": t})
 		if cibles[0].connecte:
 			r.envoyer(cibles[0].peer, "r_ordre", [ordre])
+		if hors_ligne:
+			r.ordre_animateur.emit(cibles[0].c, ordre)
 	sauver()
 	maj_tous()
 
@@ -798,9 +823,9 @@ func action_hote(action: String, arg: Variant = null) -> void:
 ## sans pouvoir y lire les quêtes des autres en ouvrant le fichier.
 func sauver() -> void:
 	if phase == "salon" or phase == "resultats":
-		oublier_partie()
+		oublier_partie(hors_ligne)
 		return
-	var fa := FileAccess.open_encrypted_with_pass(FICHIER_PARTIE, FileAccess.WRITE, CLE)
+	var fa := FileAccess.open_encrypted_with_pass(_fichier, FileAccess.WRITE, CLE)
 	if fa == null:
 		return
 	fa.store_var({"id": id, "nom": nom, "phase": phase, "options": options, "joueurs": joueurs,
@@ -809,7 +834,7 @@ func sauver() -> void:
 
 
 func _charger_partie() -> void:
-	var fa := FileAccess.open_encrypted_with_pass(FICHIER_PARTIE, FileAccess.READ, CLE)
+	var fa := FileAccess.open_encrypted_with_pass(_fichier, FileAccess.READ, CLE)
 	if fa == null:
 		return
 	var d = fa.get_var()
@@ -825,8 +850,11 @@ func _charger_partie() -> void:
 	destin = d.destin
 	jugement = d.jugement
 	for f in joueurs.values():
-		f.connecte = false
-		f.peer = -1
+		if hors_ligne:
+			_prochain_virtuel = maxi(_prochain_virtuel, f.peer + 1)
+		else:
+			f.connecte = false
+			f.peer = -1
 
 
 func _charger_hote() -> void:
@@ -840,6 +868,7 @@ func _charger_hote() -> void:
 
 func _sauver_hote() -> void:
 	var cfg := ConfigFile.new()
+	cfg.load(FICHIER_HOTE) # garde les autres sections (joueurs du mode animateur)
 	cfg.set_value("hote", "options", options)
 	cfg.set_value("hote", "off", off)
 	cfg.set_value("hote", "pantheon", pantheon)
@@ -852,3 +881,50 @@ func effacer_pantheon() -> void:
 	historique = []
 	_sauver_hote()
 	maj_tous()
+
+
+# ---------------------------------------------------------------- mode animateur (hors ligne)
+
+## Ajoute un joueur sans PC : l'animateur gère sa couleur, son pseudo et lui montre ses quêtes.
+func ajouter_virtuel(pseudo: String) -> void:
+	if not hors_ligne or phase != "salon" or joueurs.size() >= r.MAX_JOUEURS:
+		return
+	var peer := _prochain_virtuel
+	_prochain_virtuel += 1
+	rejoindre(peer, "v%d" % peer, pseudo, _premiere_libre(), r.VERSION)
+
+
+## L'animateur tranche lui-même chaque quête au lieu du vote des joueurs.
+func verdict_animateur(k: int, oui: bool) -> void:
+	if not hors_ligne or phase != "jugement" or jugement.etape != "revelations":
+		return
+	var rj = jugement.res[jugement.ordre[jugement.i]]
+	if rj.revele and k >= 0 and k < rj.votes.size():
+		rj.votes[k] = {"mj": oui}
+		_diffuser_jugement()
+
+
+## L'animateur décerne le Poignard d'or (un second clic sur le même joueur l'annule).
+func poignard_animateur(c: int) -> void:
+	if not hors_ligne or phase != "jugement" or jugement.etape != "poignard":
+		return
+	if jugement.poignard.get("mj", -1) == c:
+		jugement.poignard = {}
+	elif _fiche_couleur(c) != null:
+		jugement.poignard = {"mj": c}
+	_diffuser_jugement()
+
+
+## Pour l'écran de l'animateur : les quêtes de chacun, prêtes à afficher.
+func quetes_de(c: int) -> Array:
+	var f = _fiche_couleur(c)
+	return _quetes_pour(f, false) if f else []
+
+
+func ordres_de(c: int) -> Array:
+	var f = _fiche_couleur(c)
+	return f.ordres.duplicate() if f else []
+
+
+func fiche_de(c: int):
+	return _fiche_couleur(c)

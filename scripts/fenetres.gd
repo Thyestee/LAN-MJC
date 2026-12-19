@@ -18,7 +18,7 @@ Chaque joueur reçoit en secret une [b]quête principale[/b] (trahison, alliance
 
 [font_size=21][color=#fcd20d]Pendant la partie[/color][/font_size]
 • Tes quêtes restent affichées : reviens sur LAN MJC (Alt+Tab) pour les relire.
-• Les coups du destin sont annoncés à tous, avec un son et la voix du narrateur. Certains visent un joueur, d’autres lui envoient un ordre secret.
+• Les coups du destin s’affichent en grand sur tous les écrans. Certains visent un joueur, d’autres lui envoient un ordre secret.
 • Les points bonus gagnés pendant la partie sont comptés au Jugement.
 • [i]Bâtiment principal[/i] : hôtel de ville, donjon, château, grande salle, bastion, forteresse, nécropole, salles des morts, citadelle noire, arbre de vie, des âges ou de l’éternité. [i]En jeu[/i] : pas encore éliminé. Le chat général s’ouvre avec Maj+Entrée ; les ressources s’envoient depuis le menu Alliés (F11).
 

@@ -5,8 +5,6 @@ const T := preload("res://scripts/theme_wc3.gd")
 const W := preload("res://scripts/widgets.gd")
 const Fenetres := preload("res://scripts/fenetres.gd")
 
-static var _dernier := ""
-
 
 static func construire(m) -> Control:
 	var j: Dictionary = Reseau.jugement
@@ -18,17 +16,6 @@ static func construire(m) -> Control:
 	if j.etape == "poignard":
 		v.add_child(_poignard(m, j))
 		return v
-
-	var cle := "%d:%s" % [j.i, j.revele]
-	if cle != _dernier:
-		if j.revele:
-			Sons.jouer("sceau")
-			Sons.jouer("quete")
-			var titres := []
-			for q in j.quetes:
-				titres.append(q.titre)
-			Sons.dire("Quête de %s : %s." % [W.voix("{c:%d}" % j.c), ", puis ".join(titres)])
-		_dernier = cle
 
 	var sous := W.label("Révélation %d sur %d" % [j.i + 1, j.n], "Doux", 16)
 	sous.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -84,13 +71,18 @@ static func _votes(j: Dictionary, k: int) -> Control:
 	verdict.add_theme_color_override("font_color", (T.VERT if ok else T.ROUGE) if vote.oui + vote.non > 0 else T.TEXTE_DOUX)
 	h.add_child(verdict)
 	h.add_child(W.espace(0, 0, true))
-	if Reseau.moi.has("c"):
+	if Reseau.animateur:
+		var index := k
+		var tranche = vote.detail.get("mj")
+		h.add_child(W.bouton("Accomplie", func(): Reseau.serveur.verdict_animateur(index, true), "BoutonChoisi" if tranche == true else "", 14))
+		h.add_child(W.bouton("Échouée", func(): Reseau.serveur.verdict_animateur(index, false), "BoutonDanger" if tranche == false else "", 14))
+		v.add_child(h)
+		return v
+	elif Reseau.moi.has("c"):
 		var index := k
 		h.add_child(W.bouton("Accomplie (%d)" % vote.oui, func():
-			Sons.jouer("succes")
 			Reseau.demander("s_voter", [index, true]), "BoutonChoisi" if mien == true else "", 14))
 		h.add_child(W.bouton("Échouée (%d)" % vote.non, func():
-			Sons.jouer("echec")
 			Reseau.demander("s_voter", [index, false]), "BoutonDanger" if mien == false else "", 14))
 	else:
 		h.add_child(W.label("Pour : %d · Contre : %d" % [vote.oui, vote.non], "", 15))
@@ -127,10 +119,10 @@ static func _bonus(j: Dictionary) -> Control:
 static func _poignard(m, j: Dictionary) -> Control:
 	var v := W.vbox(14)
 	v.add_child(W.titre("Le Poignard d’or", 26))
-	var t := W.paragraphe("Votez pour la plus belle trahison ou la manigance la plus réussie de la partie. Le lauréat gagne 1 point (en cas d’égalité, tous les ex æquo).", "Doux")
+	var t := W.paragraphe(("Avec l’avis de la tablée, désigne " if Reseau.animateur else "Votez pour ") + "la plus belle trahison ou la manigance la plus réussie de la partie. Le lauréat gagne 1 point (en cas d’égalité, tous les ex æquo).", "Doux")
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	var mien = j.votes.get(str(Reseau.moi.get("c", -1)))
+	var mien = j.votes.get("mj") if Reseau.animateur else j.votes.get(str(Reseau.moi.get("c", -1)))
 	var grille := HFlowContainer.new()
 	grille.alignment = FlowContainer.ALIGNMENT_CENTER
 	grille.add_theme_constant_override("h_separation", 10)
@@ -140,10 +132,12 @@ static func _poignard(m, j: Dictionary) -> Control:
 		var n: int = j.decompte.get(c, 0)
 		var gagnant: bool = j.gagnants.has(c)
 		var b := W.bouton("%s%s  (%d)" % ["♛ " if gagnant else "", jo.pseudo, n], func():
-			Sons.jouer("clic")
-			Reseau.demander("s_poignard", [c]), "BoutonChoisi" if mien == c else ("BoutonPrincipal" if gagnant else ""), 15)
+			if Reseau.animateur:
+				Reseau.serveur.poignard_animateur(c)
+			else:
+				Reseau.demander("s_poignard", [c]), "BoutonChoisi" if mien == c else ("BoutonPrincipal" if gagnant else ""), 15)
 		b.icon = W.icone("dague", 20, "#" + W.couleur(c).to_html(false))
-		b.disabled = not Reseau.moi.has("c") or c == Reseau.moi.get("c", -1)
+		b.disabled = not Reseau.animateur and (not Reseau.moi.has("c") or c == Reseau.moi.get("c", -1))
 		grille.add_child(b)
 	v.add_child(grille)
 	if Reseau.est_hote():
@@ -151,7 +145,6 @@ static func _poignard(m, j: Dictionary) -> Control:
 		nav.alignment = BoxContainer.ALIGNMENT_CENTER
 		nav.add_child(W.bouton("◀ Précédent", func(): Reseau.hote("precedent")))
 		nav.add_child(W.bouton("Proclamer les résultats", func():
-			Sons.jouer("gloire")
 			Reseau.hote("proclamer"), "BoutonPrincipal", 20))
 		v.add_child(nav)
 	else:
@@ -166,12 +159,6 @@ static func resultats(m) -> Control:
 	var lignes: Array = res.get("lignes", [])
 	if lignes.is_empty():
 		return v
-	var cle := str(res.get("duree", 0)) + str(lignes.size())
-	if cle != _dernier:
-		_dernier = cle
-		if not Reseau.est_hote():
-			Sons.jouer("gloire")
-		Sons.dire("Gloire à %s, avec %d points !" % [lignes[0].pseudo, lignes[0].total])
 	var grille := GridContainer.new()
 	grille.columns = 7
 	grille.add_theme_constant_override("h_separation", 22)

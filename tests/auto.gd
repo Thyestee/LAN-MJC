@@ -24,6 +24,10 @@ func _ready() -> void:
 		_fin())
 	if role == "hote":
 		_hote()
+	elif role == "animateur":
+		_animateur()
+	elif role == "test":
+		_mode_test()
 	else:
 		_client(int(role.substr(6)))
 
@@ -241,3 +245,118 @@ func _fin() -> void:
 		f.store_string(var_to_str(rapport))
 		f.close()
 	get_tree().quit()
+
+
+func _animateur() -> void:
+	await _attendre(0.8)
+	Reseau.animer(false)
+	await _attendre(0.3)
+	for k in 5:
+		Reseau.serveur.ajouter_virtuel("Joueur %d" % (k + 1))
+	await _attendre(0.3)
+	var f = Reseau.serveur.fiche_de(Reseau.salon.joueurs[0].c)
+	Reseau.serveur.changer_couleur(f.peer, 7)
+	Reseau.serveur.changer_pseudo(f.peer, "Arthas")
+	await _attendre(0.5)
+	rapport["salon"] = Reseau.salon.joueurs.map(func(j): return [j.c, j.pseudo])
+	await _capture("salon")
+	m.Animateur._choisir_couleur(m, 7)
+	await _attendre(0.4)
+	await _capture("couleur")
+	_fermer_modales()
+	Reseau.hote("distribuer")
+	await _attendre(0.5)
+	rapport["phase_apres_distribution"] = _phase()
+	await _capture("revelation")
+	var c0: int = Reseau.salon.joueurs[0].c
+	m.Animateur.montrer(m, c0)
+	await _attendre(0.5)
+	await _capture("montrer")
+	_fermer_modales()
+	m.Animateur.tout_voir = true
+	m.rendre()
+	await _attendre(0.5)
+	await _capture("tout_voir")
+	m.Animateur.tout_voir = false
+	for j in Reseau.salon.joueurs:
+		Reseau.serveur.marquer_lu(Reseau.serveur.fiche_de(j.c).peer)
+	Reseau.hote("commencer")
+	Reseau.hote("horloge")
+	await _attendre(1.0)
+	# Provoque le destin jusqu'à tomber sur un ordre secret (au plus 25 essais).
+	var ordre := false
+	for essai in 25:
+		Reseau.hote("destin")
+		await _attendre(0.15)
+		_fermer_modales()
+		if Reseau.serveur.joueurs.values().any(func(x): return not x.ordres.is_empty()):
+			ordre = true
+			break
+		if not Reseau.salon.actif.is_empty():
+			Reseau.serveur.destin.actif = {}
+	rapport["ordre_secret"] = ordre
+	await _attendre(0.4)
+	await _capture("ordre")
+	_fermer_modales()
+	await _attendre(0.5)
+	await _capture("jeu")
+	# Quitter puis reprendre la partie animée.
+	var avant := var_to_str(Reseau.serveur.joueurs.values().map(func(x): return x.quetes))
+	Reseau.quitter()
+	await _attendre(0.5)
+	rapport["sauvegarde_animee"] = m.Menus.Serveur.partie_a_reprendre(true)
+	Reseau.animer(true)
+	await _attendre(0.5)
+	rapport["reprise_phase"] = _phase()
+	rapport["reprise_identique"] = var_to_str(Reseau.serveur.joueurs.values().map(func(x): return x.quetes)) == avant
+	Reseau.hote("jugement")
+	await _attendre(0.5)
+	var n: int = Reseau.jugement.n
+	for i in n:
+		Reseau.hote("reveler")
+		await _attendre(0.3)
+		for k in Reseau.jugement.quetes.size():
+			Reseau.serveur.verdict_animateur(k, (i + k) % 2 == 0)
+		await _attendre(0.3)
+		if i == 0:
+			await _capture("jugement")
+		Reseau.hote("suivant")
+		await _attendre(0.2)
+	Reseau.serveur.poignard_animateur(Reseau.salon.joueurs[2].c)
+	await _attendre(0.4)
+	await _capture("poignard")
+	Reseau.hote("proclamer")
+	await _attendre(0.6)
+	rapport["resultats"] = Reseau.resultats.duplicate(true)
+	await _capture("resultats")
+	Reseau.hote("nouvelle")
+	await _attendre(0.3)
+	Reseau.quitter()
+	await _attendre(0.3)
+	# La bande de joueurs doit revenir à la prochaine animation.
+	Reseau.animer(false)
+	await _attendre(0.3)
+	rapport["joueurs_retrouves"] = Reseau.salon.joueurs.map(func(j): return [j.c, j.pseudo])
+	Reseau.quitter()
+	_fin()
+
+
+func _mode_test() -> void:
+	Reseau.profil.pseudo = "Hôte"
+	await _attendre(0.8)
+	var err: String = Reseau.tester(2, true)
+	if err != "":
+		rapport.erreurs.append(err)
+	await _jusqua(func(): return Reseau.salon.get("joueurs", []).size() >= 3, 40.0, "arrivée des clients de test")
+	await _attendre(2.0)
+	rapport["joueurs"] = Reseau.salon.joueurs.map(func(j): return j.pseudo)
+	await _capture("salon")
+	Reseau.ajouter_client_test()
+	await _jusqua(func(): return Reseau.salon.get("joueurs", []).size() >= 4, 40.0, "client de test supplémentaire")
+	rapport["joueurs_apres_ajout"] = Reseau.salon.joueurs.size()
+	var pids: Array = Reseau.clients_test.duplicate()
+	rapport["pids"] = pids
+	Reseau.quitter()
+	await _attendre(2.0)
+	rapport["clients_fermes"] = pids.all(func(p): return not OS.is_process_running(p))
+	_fin()

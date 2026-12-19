@@ -2,25 +2,36 @@
 
 Petit logiciel de LAN qui distribue automatiquement des **missions secrètes** aux joueurs d'une partie de **Warcraft III** en **alliance libre**. On s'allie, on se trahit, on manigance… et à la fin, le Jugement révèle qui avait quelle quête.
 
-- **Application Windows** : un seul `.exe`, sans installation ni navigateur.
+- **Application Windows** avec un **lanceur** qui installe le jeu et le tient à jour tout seul.
 - **Réseau local** : chaque joueur lance LAN MJC sur son PC. L'un héberge, les autres rejoignent.
 - **Secret garanti** : chacun ne voit que ses propres quêtes, **l'organisateur compris**. Personne ne sait qui a quoi avant le Jugement.
 - **De 2 à 24 joueurs**, le maximum de Warcraft III Reforged, avec les 24 couleurs du jeu.
-- **78 quêtes** : trahisons, alliances, chasses, manigances, pactes secrets à deux et défis amusants. Chaque cible est désignée par sa couleur.
-- **Coups du destin** pendant la partie, annoncés par un son et un narrateur vocal : alliances forcées, primes, ordres secrets…
+- **87 quêtes** pensées pour les retournements de situation : trahisons, alliances, chasses, manigances, pactes secrets à deux et défis amusants. Beaucoup demandent une **annonce publique** (un serment, une prime, une fausse quête, une chanson…). Chaque cible est désignée par sa couleur.
+- **Coups du destin** pendant la partie, affichés en grand sur tous les écrans : alliances forcées, primes, ordres secrets…
 - **Jugement** à la fin : les quêtes sont révélées une par une, tout le monde vote, puis le Poignard d'or récompense la plus belle trahison. Les points s'accumulent dans le **Panthéon de la LAN**.
+- **Mode animateur** hors ligne, sur un seul PC, où l'animateur voit toutes les quêtes.
+- **Mode test** pour simuler une partie seul, avec plusieurs clients sur le même PC.
 
 ## Installation
 
-1. Ouvre la page **Releases** de ce dépôt (colonne de droite sur GitHub).
-2. Télécharge `LAN-MJC-<version>-windows.zip` et décompresse-le où tu veux.
-3. Lance `LAN-MJC.exe`.
+### Avec le lanceur (recommandé)
 
-Windows SmartScreen peut afficher « Windows a protégé votre ordinateur », car l'exe n'est pas signé. Clique sur **Informations complémentaires**, puis **Exécuter quand même**.
+1. Ouvre la page **Releases** de ce dépôt (colonne de droite sur GitHub) et télécharge **`LAN-MJC-Launcher.exe`**.
+2. Range-le où tu veux (le Bureau convient très bien) et lance-le.
+3. Le lanceur télécharge la dernière version du jeu, puis clique sur **JOUER**.
 
-Au premier lancement d'un salon, le **pare-feu Windows** demande l'autorisation : coche **Réseaux privés** et valide. Sans cette autorisation, les autres joueurs ne pourront pas rejoindre ce PC.
+À chaque démarrage, le lanceur vérifie s'il existe une nouvelle version et l'installe : quand l'organisateur publie une mise à jour, tout le monde la reçoit en relançant le lanceur. Le lanceur se met lui-même à jour si besoin. Le jeu est installé dans `%LOCALAPPDATA%\LAN-MJC`.
 
-## Jouer
+### Sans le lanceur
+
+Télécharge `LAN-MJC-<version>-windows.zip`, décompresse-le et lance `LAN-MJC.exe`. Il faudra refaire cette manipulation à chaque nouvelle version.
+
+### Avertissements de Windows
+
+- **SmartScreen** peut afficher « Windows a protégé votre ordinateur », car les exe ne sont pas signés. Clique sur **Informations complémentaires**, puis **Exécuter quand même**.
+- Au premier salon hébergé, le **pare-feu Windows** demande l'autorisation : coche **Réseaux privés** et valide. Sans cette autorisation, les autres joueurs ne pourront pas rejoindre ce PC.
+
+## Jouer en réseau
 
 1. **Tous les joueurs** lancent LAN MJC, sur le même réseau local (même box, même switch).
 2. **Un joueur héberge** : il entre son pseudo et clique sur *Héberger un salon*. S'il veut seulement arbitrer, il décoche *Je joue aussi* et ne reçoit alors aucune quête.
@@ -31,14 +42,30 @@ Au premier lancement d'un salon, le **pare-feu Windows** demande l'autorisation 
 7. L'hôte lance la partie, puis **lance l'horloge** au moment où la partie démarre dans Warcraft III.
 8. À la fin de la partie, l'hôte ouvre **le Jugement**.
 
-### Réglages dans Warcraft III
+## Mode animateur (hors ligne)
+
+Pour jouer sans que chacun ait LAN MJC, ou quand le réseau fait des siennes : un seul PC, et un animateur qui mène la partie.
+
+1. Sur l'accueil, clique sur **Animer une partie hors ligne**.
+2. Ajoute les joueurs, avec leur couleur Warcraft III et leur pseudo. La liste est gardée pour la prochaine fois.
+3. Distribue les quêtes, puis fais **le tour de table** : clique sur chaque joueur pour afficher ses quêtes en grand, rien que pour lui. Il peut en changer une si la règle le permet.
+4. Pendant la partie, l'animateur voit **les quêtes de tous** et les ordres secrets du destin, qu'il transmet discrètement.
+5. Au Jugement, l'animateur tranche chaque quête (*Accomplie* ou *Échouée*) et décerne le Poignard d'or.
+
+Dans ce mode, l'animateur connaît tous les secrets : choisissez quelqu'un qui ne joue pas.
+
+## Mode test
+
+Pour essayer LAN MJC seul : sur l'accueil, clique sur **Simuler une partie** et choisis le nombre de clients de test. Chacun s'ouvre dans sa propre fenêtre, comme le PC d'un autre joueur, et rejoint ton salon tout seul. Tu peux les jouer à tour de rôle et en ouvrir d'autres depuis le salon. Ils se ferment avec le salon. Ce mode reste sur ton PC et ne déclenche pas le pare-feu.
+
+## Réglages dans Warcraft III
 
 - Créez une partie personnalisée en **chacun pour soi**, avec les équipes **non verrouillées**, pour pouvoir changer d'alliance en cours de partie.
 - Les alliances, la vision partagée et l'envoi de ressources se font dans le menu **Alliés** (F11).
-- Le chat général s'ouvre avec **Maj+Entrée**. Plusieurs quêtes demandent d'y écrire.
+- Le chat général s'ouvre avec **Maj+Entrée**. Mais à une LAN, rien ne vaut une annonce à voix haute : beaucoup de quêtes le demandent.
 - *Bâtiment principal* : hôtel de ville, donjon, château, grande salle, bastion, forteresse, nécropole, salles des morts, citadelle noire, arbre de vie, des âges, de l'éternité.
 
-### Points
+## Points
 
 | Source | Points |
 |---|---|
@@ -53,20 +80,29 @@ Au premier lancement d'un salon, le **pare-feu Windows** demande l'autorisation 
 - La partie en cours est sauvegardée **chiffrée** sur le PC de l'hôte. Si son PC plante, il relance LAN MJC et choisit *Reprendre la partie interrompue* ; chaque joueur retrouve ses quêtes en se reconnectant.
 - Le Grimoire, où l'hôte peut désactiver des quêtes, exige qu'au moins 8 quêtes de chaque sorte restent actives, et au moins autant que de joueurs. Ainsi, personne ne peut deviner les quêtes des autres en réduisant la liste.
 - Ce secret tient face aux regards et aux curieux, pas face à quelqu'un qui décortiquerait la mémoire du PC hôte avec des outils de programmeur. Entre amis, c'est largement suffisant.
+- Seul le mode animateur, hors ligne et annoncé comme tel, montre toutes les quêtes.
 
 ## Réseau
 
 - Port de jeu : **UDP 41235**. Découverte automatique des salons : **UDP 41234** (diffusion sur le réseau local).
-- Tous les joueurs doivent avoir **la même version** de LAN MJC.
+- Tous les joueurs doivent avoir **la même version** de LAN MJC : le lanceur s'en charge.
 - Un joueur déconnecté peut relancer le logiciel et rejoindre le salon : il retrouve sa couleur et ses quêtes, car son PC est reconnu.
+
+## Publier une mise à jour (organisateur)
+
+1. Augmente `config/version` dans `project.godot`, ainsi que `file_version` et `product_version` dans `export_presets.cfg`.
+2. Exporte : `godot --headless --path . --export-release "Windows Desktop" build/LAN-MJC.exe`.
+3. Zippe `LAN-MJC.exe` et `LISEZ-MOI.txt` à la racine d'une archive nommée **`LAN-MJC-<version>-windows.zip`** : le lanceur ne reconnaît que ce nom.
+4. Si le lanceur a changé, augmente `Program.Version` dans `launcher/LanMjcLauncher.cs`, puis lance `launcher/build.ps1`.
+5. Publie une release GitHub avec le zip et `LAN-MJC-Launcher.exe`. Les lanceurs installent la nouvelle version au prochain démarrage.
 
 ## Pour les développeurs
 
-Projet [Godot 4.7](https://godotengine.org) en GDScript. L'interface est entièrement construite par le code, et les sons sont synthétisés au démarrage.
+Projet [Godot 4.7](https://godotengine.org) en GDScript. L'interface est entièrement construite par le code.
 
-- `scripts/serveur.gd` : logique de la partie, côté hôte uniquement.
-- `scripts/reseau.gd` : connexion ENet, découverte des salons, messages.
+- `scripts/serveur.gd` : logique de la partie, côté hôte uniquement (et mode animateur).
+- `scripts/reseau.gd` : connexion ENet, découverte des salons, messages, clients de test.
 - `scripts/donnees.gd` : quêtes, coups du destin, couleurs.
-- `tests/auto.gd` : pilote de test qui joue une partie complète (exclu de l'export). Par exemple :
+- `launcher/` : le lanceur en C# (WinForms, .NET Framework 4.8), compilé par `build.ps1` avec le compilateur fourni avec Windows.
+- `tests/auto.gd` : pilote de test qui joue des parties complètes (exclu de l'export). Rôles `hote`, `clientN`, `animateur` et `test`, par exemple :
   `godot --path . -- --local --profil=hote --auto=hote --sortie=DOSSIER --joueurs=3`, puis la même commande avec `--profil=c1 --auto=client1`, etc.
-- Export : `godot --headless --path . --export-release "Windows Desktop" build/LAN-MJC.exe`.

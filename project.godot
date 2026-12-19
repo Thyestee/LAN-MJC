@@ -12,18 +12,13 @@ config_version=5
 
 config/name="LAN MJC"
 config/description="Quêtes secrètes pour les parties de Warcraft III en réseau local"
-config/version="1.0"
+config/version="1.1"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icone.svg"
 
-[audio]
-
-general/text_to_speech=true
-
 [autoload]
 
-Sons="*res://scripts/sons.gd"
 Reseau="*res://scripts/reseau.gd"
 
 [display]
