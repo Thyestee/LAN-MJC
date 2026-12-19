@@ -117,7 +117,7 @@ static func _choisir_couleur(m, actuelle: int) -> void:
 static func revelation(m) -> Control:
 	var v := W.vbox(16)
 	v.add_child(W.titre("Le tour de table", 30))
-	var aide := W.paragraphe("Appelle chaque joueur à son tour et montre-lui ses quêtes, sans que les autres voient l’écran. Il peut en changer une fois si la règle le permet.", "Doux")
+	var aide := W.paragraphe("Appelle chaque joueur à son tour et montre-lui ses quêtes, sans que les autres voient l’écran. Il peut changer ses quêtes autant de fois que la règle le permet.", "Doux")
 	aide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(aide)
 
@@ -172,7 +172,7 @@ static func montrer(m, c: int) -> void:
 			var h := W.hbox()
 			h.alignment = BoxContainer.ALIGNMENT_END
 			var index := i
-			h.add_child(W.bouton("Changer cette quête", func():
+			h.add_child(W.bouton(Salon.libelle_changer(quetes[i]), func():
 				var f = Reseau.serveur.fiche_de(c)
 				if f:
 					Reseau.serveur.changer_quete(f.peer, index)

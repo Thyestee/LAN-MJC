@@ -127,8 +127,7 @@ static func reglages(m, s: Dictionary, animateur := false) -> Control:
 	var v := W.vbox(10)
 	v.add_child(W.titre("Règles de la partie", 22))
 	for opt in [["secondaire", "Quête secondaire", "Un défi amusant en plus de la quête principale."],
-			["pactes", "Pactes secrets", "Deux joueurs peuvent recevoir la même quête, liés l’un à l’autre (dès 4 joueurs)."],
-			["changement", "Changer de quête", "Chacun peut changer une de ses quêtes, une seule fois."]]:
+			["pactes", "Pactes secrets", "Deux joueurs peuvent recevoir la même quête, liés l’un à l’autre (dès 4 joueurs)."]]:
 		var cle: String = opt[0]
 		var c := CheckBox.new()
 		c.text = opt[1]
@@ -139,6 +138,9 @@ static func reglages(m, s: Dictionary, animateur := false) -> Control:
 		v.add_child(c)
 		var aide := W.paragraphe(opt[2], "Doux", 14)
 		v.add_child(aide)
+	v.add_child(W.label("Changements de quête par joueur :", "", 16))
+	v.add_child(choix_changements(_nb_changements(o)))
+	v.add_child(W.paragraphe("Avant la partie, chacun peut écarter une de ses quêtes et en tirer une autre, autant de fois que ce nombre. Une quête de pacte ne se change pas.", "Doux", 14))
 	v.add_child(W.label("Coups du destin pendant la partie :", "", 16))
 	v.add_child(choix_destin(o.get("destin", "normal")))
 	v.add_child(W.separateur())
@@ -174,6 +176,29 @@ static func reglages(m, s: Dictionary, animateur := false) -> Control:
 	return W.cadre(v)
 
 
+static func libelle_changer(q: Dictionary) -> String:
+	var n: int = q.get("changes_restants", 1)
+	return "Changer cette quête (%s)" % ("dernier changement" if n <= 1 else "%d changements restants" % n)
+
+
+static func _nb_changements(o: Dictionary) -> int:
+	var n = o.get("changement", 1)
+	if n is bool:
+		n = 1 if n else 0
+	return int(n)
+
+
+static func choix_changements(actuel: int) -> Control:
+	var h := W.hbox(6)
+	for n in range(0, 6):
+		var nb := n
+		var b := W.bouton("Aucun" if n == 0 else str(n), func(): Reseau.hote("options", {"changement": nb}), "BoutonChoisi" if n == actuel else "", 14)
+		b.name = "changements_%d" % n
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(b)
+	return h
+
+
 static func choix_destin(actuel: String) -> Control:
 	var h := W.hbox(6)
 	for d in DESTINS:
@@ -190,9 +215,11 @@ static func _reglages_client(m, s: Dictionary) -> Control:
 	var v := W.vbox(10)
 	v.add_child(W.titre("Règles de la partie", 22))
 	var oui_non := func(k): return "oui" if o.get(k, true) else "non"
+	var nb := _nb_changements(o)
+	var changements := "aucun" if nb == 0 else ("%d par joueur" % nb)
 	var destin: String = {"aucun": "aucun", "rare": "rares", "normal": "normaux", "frequent": "fréquents"}.get(o.get("destin", "normal"), "normaux")
-	v.add_child(W.riche("Quête secondaire : [b]%s[/b]\nPactes secrets : [b]%s[/b]\nChanger de quête : [b]%s[/b]\nCoups du destin : [b]%s[/b]" % [
-		oui_non.call("secondaire"), oui_non.call("pactes"), oui_non.call("changement"), destin]))
+	v.add_child(W.riche("Quête secondaire : [b]%s[/b]\nPactes secrets : [b]%s[/b]\nChangements de quête : [b]%s[/b]\nCoups du destin : [b]%s[/b]" % [
+		oui_non.call("secondaire"), oui_non.call("pactes"), changements, destin]))
 	v.add_child(W.separateur())
 	var att := W.paragraphe("En attente de l’hôte… Il distribuera les quêtes quand tout le monde sera là.", "Doux")
 	att.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

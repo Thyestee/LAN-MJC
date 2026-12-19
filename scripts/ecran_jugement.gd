@@ -77,6 +77,8 @@ static func _votes(j: Dictionary, k: int) -> Control:
 		h.add_child(W.bouton("Accomplie", func(): Reseau.serveur.verdict_animateur(index, true), "BoutonChoisi" if tranche == true else "", 14))
 		h.add_child(W.bouton("Échouée", func(): Reseau.serveur.verdict_animateur(index, false), "BoutonDanger" if tranche == false else "", 14))
 		v.add_child(h)
+		if j.get("dettes", []).size() > k and j.dettes[k] > 0:
+			v.add_child(_debiteur(j, k))
 		return v
 	elif Reseau.moi.has("c"):
 		var index := k
@@ -93,6 +95,43 @@ static func _votes(j: Dictionary, k: int) -> Control:
 		(pour if vote.detail[c] else contre).append(W.nom_couleur(int(c)))
 	if not pour.is_empty() or not contre.is_empty():
 		v.add_child(W.label("Pour : %s   ·   Contre : %s" % [", ".join(pour) if pour else "—", ", ".join(contre) if contre else "—"], "Doux", 13))
+	if j.get("dettes", []).size() > k and j.dettes[k] > 0:
+		v.add_child(_debiteur(j, k))
+	return v
+
+
+# Quête à dette (L’Usurier) : le créancier dit à qui il a prêté ; si la quête échoue, le débiteur perd des points.
+static func _debiteur(j: Dictionary, k: int) -> Control:
+	var v := W.vbox(6)
+	var pts: int = j.dettes[k]
+	var choisi: int = j.debiteurs[k] if j.get("debiteurs", []).size() > k else -1
+	var ok: bool = j.verdicts[k]
+	var texte := "Débiteur : [b]personne n’a été désigné[/b]" if choisi < 0 else "Débiteur : %s" % W.bb_joueur(choisi)
+	if choisi >= 0:
+		texte += ("   ·   [color=#6fd65a]dette remboursée[/color]" if ok else "   ·   [color=#e0453a]dette impayée : −%d pts pour le débiteur[/color]" % pts)
+	v.add_child(W.riche(texte, 15))
+	var createur: bool = Reseau.moi.get("c", -1) == j.c and not Reseau.animateur
+	if not (createur or Reseau.est_hote()):
+		return v
+	v.add_child(W.label(("À qui as-tu prêté ?" if createur else "Qui doit de l’or à %s ?" % W.pseudo_de(j.c)) + " Si la quête échoue, le débiteur perd %d points." % pts, "Doux", 13))
+	var grille := HFlowContainer.new()
+	grille.add_theme_constant_override("h_separation", 6)
+	grille.add_theme_constant_override("v_separation", 6)
+	var index := k
+	for jo in Reseau.salon.get("joueurs", []):
+		var c: int = jo.c
+		if c == j.c or c < 0:
+			continue
+		var cible := -1 if c == choisi else c
+		var b := W.bouton(jo.pseudo, func():
+			if createur:
+				Reseau.demander("s_debiteur", [index, cible])
+			else:
+				Reseau.hote("debiteur", [index, cible]), "BoutonChoisi" if c == choisi else "", 13)
+		b.icon = W.icone("crane", 16, "#" + W.couleur(c).to_html(false))
+		b.tooltip_text = "Désigner %s comme débiteur (cliquer à nouveau pour annuler)" % W.nom_couleur(c)
+		grille.add_child(b)
+	v.add_child(grille)
 	return v
 
 
@@ -111,6 +150,16 @@ static func _bonus(j: Dictionary) -> Control:
 		h.add_child(W.bouton("+", func(): Reseau.hote("bonus", 1), "", 16))
 	else:
 		h.add_child(W.label("Vainqueur : %s   ·   Bonus du destin : %d" % ["oui" if j.victoire else "non", j.bonus], "", 16))
+	var impayes: Array = j.get("impayes", [])
+	if not impayes.is_empty():
+		var du := 0
+		for d in impayes:
+			du += d.points
+		var l := W.label("Dettes impayées : −%d" % du, "", 16)
+		l.add_theme_color_override("font_color", T.ROUGE.lightened(0.25))
+		l.tooltip_text = ", ".join(impayes.map(func(d): return "%s (%s)" % [d.titre, W.nom_couleur(d.c)]))
+		h.add_child(W.espace(10, 0))
+		h.add_child(l)
 	h.add_child(W.espace(0, 0, true))
 	h.add_child(W.label("Total : %d pts" % j.total, "Titre", 22))
 	return W.cadre(h, "Carte")
@@ -186,6 +235,8 @@ static func resultats(m) -> Control:
 		var q := ""
 		for x in l.quetes:
 			q += ("[color=#6fd65a]✓[/color] " if x.ok else "[color=#e0453a]✗[/color] ") + W.echappe(x.titre) + "\n"
+		for d in l.get("dettes", []):
+			q += "[color=#e0453a]−%d[/color] Dette impayée envers %s\n" % [d.points, W.bb_joueur(d.c)]
 		var rq := W.riche(q.strip_edges(), 15)
 		rq.custom_minimum_size.x = 280
 		grille.add_child(rq)

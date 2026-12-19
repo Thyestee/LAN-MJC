@@ -37,8 +37,8 @@ Télécharge `LAN-MJC-<version>-windows.zip`, décompresse-le et lance `LAN-MJC.
 2. **Un joueur héberge** : il entre son pseudo et clique sur *Héberger un salon*. S'il veut seulement arbitrer, il décoche *Je joue aussi* et ne reçoit alors aucune quête.
 3. **Les autres** entrent leur pseudo et cliquent sur *Rejoindre une partie* : le salon apparaît tout seul. Sinon, tapez l'adresse affichée en haut à gauche de l'écran de l'hôte (par exemple `192.168.1.20`).
 4. **Chacun choisit sa couleur**, la même que dans Warcraft III. Une couleur déjà prise est barrée.
-5. L'hôte règle la partie (quête secondaire, pactes, changement de quête, fréquence du destin) et clique sur **Distribuer les quêtes**.
-6. Chacun lit ses quêtes **sur son propre écran**, peut en changer une fois si l'option est active, puis clique sur *J'ai lu*.
+5. L'hôte règle la partie (quête secondaire, pactes, nombre de changements de quête par joueur, fréquence du destin) et clique sur **Distribuer les quêtes**.
+6. Chacun lit ses quêtes **sur son propre écran**, peut en changer autant de fois que l'hôte l'a réglé (de 0 à 5 changements), puis clique sur *J'ai lu*.
 7. L'hôte lance la partie, puis **lance l'horloge** au moment où la partie démarre dans Warcraft III.
 8. À la fin de la partie, l'hôte ouvre **le Jugement**.
 
@@ -48,7 +48,7 @@ Pour jouer sans que chacun ait LAN MJC, ou quand le réseau fait des siennes : u
 
 1. Sur l'accueil, clique sur **Animer une partie hors ligne**.
 2. Ajoute les joueurs, avec leur couleur Warcraft III et leur pseudo. La liste est gardée pour la prochaine fois.
-3. Distribue les quêtes, puis fais **le tour de table** : clique sur chaque joueur pour afficher ses quêtes en grand, rien que pour lui. Il peut en changer une si la règle le permet.
+3. Distribue les quêtes, puis fais **le tour de table** : clique sur chaque joueur pour afficher ses quêtes en grand, rien que pour lui. Il peut en changer autant de fois que la règle le permet.
 4. Pendant la partie, l'animateur voit **les quêtes de tous** et les ordres secrets du destin, qu'il transmet discrètement.
 5. Au Jugement, l'animateur tranche chaque quête (*Accomplie* ou *Échouée*) et décerne le Poignard d'or.
 
@@ -73,6 +73,7 @@ Pour essayer LAN MJC seul : sur l'accueil, clique sur **Simuler une partie** et 
 | Vainqueur de la partie Warcraft III | +1 |
 | Bonus gagnés pendant les coups du destin | selon l'événement |
 | Poignard d'or (plus belle trahison, élue par tous) | +1 |
+| Dette impayée à L'Usurier (le prêteur désigne son débiteur au Jugement, si sa quête échoue) | −2 |
 
 ## Comment le secret est gardé
 

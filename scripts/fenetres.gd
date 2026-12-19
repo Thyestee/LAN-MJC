@@ -24,7 +24,7 @@ Chaque joueur reçoit en secret une [b]quête principale[/b] (trahison, alliance
 
 [font_size=21][color=#fcd20d]Le Jugement[/color][/font_size]
 Quand la partie est finie, l’hôte ouvre le Jugement. Les sceaux sont brisés un par un et chaque joueur vote « Accomplie » ou « Échouée » pour chaque quête (à égalité, la quête est accomplie).
-Points : la valeur de chaque quête accomplie, +1 pour les vainqueurs de la partie, les bonus du destin, et +1 pour le [b]Poignard d’or[/b] (la plus belle trahison, élue par tous). Les points s’accumulent de partie en partie dans le Panthéon de la LAN.
+Points : la valeur de chaque quête accomplie, +1 pour les vainqueurs de la partie, les bonus du destin, et +1 pour le [b]Poignard d’or[/b] (la plus belle trahison, élue par tous). Un joueur qui n’a pas remboursé L’Usurier perd 2 points. Les points s’accumulent de partie en partie dans le Panthéon de la LAN.
 
 [font_size=21][color=#fcd20d]Code d’honneur[/color][/font_size]
 • Mentir est permis. Montrer sa quête aussi… à tes risques et périls.

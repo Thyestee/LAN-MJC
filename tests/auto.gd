@@ -92,11 +92,18 @@ func _client(n: int) -> void:
 	rapport.vu_salon.append(var_to_str(Reseau.salon))
 	if n == 1:
 		await _capture("revelation")
-		# Essai du changement de quête
-		var avant: String = Reseau.mes_quetes[0].titre
-		Reseau.demander("s_changer", [0])
-		await _attendre(1.0)
-		rapport["changement"] = [avant, Reseau.mes_quetes[0].titre]
+		# Essai des changements de quête : l'hôte en autorise 2, le 3e doit être refusé.
+		var k := 0 if Reseau.mes_quetes[0].get("peut_changer", false) else 1
+		var titres := [Reseau.mes_quetes[k].titre]
+		var restants := [Reseau.mes_quetes[k].get("changes_restants", -1)]
+		for essai in 3:
+			Reseau.demander("s_changer", [k])
+			await _attendre(1.0)
+			titres.append(Reseau.mes_quetes[k].titre)
+			restants.append(Reseau.mes_quetes[k].get("changes_restants", -1))
+		rapport["changement"] = titres
+		rapport["changements_restants"] = restants
+		rapport["changements_ok"] = restants == [2, 1, 0, 0] and titres[0] != titres[1] and titres[1] != titres[2] and titres[2] != titres[0] and titres[2] == titres[3]
 		_noter_secrets()
 	Reseau.demander("s_lu")
 	await _jusqua(func(): return _phase() == "jeu", 40.0, "début du jeu")
@@ -151,6 +158,9 @@ func _hote() -> void:
 		return
 	await _jusqua(func(): return Reseau.salon.get("joueurs", []).size() >= nb_joueurs, 30.0, "arrivée des joueurs")
 	await _attendre(2.5)
+	Reseau.hote("options", {"changement": 2})
+	await _attendre(0.5)
+	rapport["option_changements"] = Reseau.salon.get("options", {}).get("changement")
 	await _capture("salon")
 	# Une couleur déjà prise doit être refusée.
 	var prise: int = Reseau.salon.joueurs[1].c
@@ -311,12 +321,28 @@ func _animateur() -> void:
 	rapport["reprise_identique"] = var_to_str(Reseau.serveur.joueurs.values().map(func(x): return x.quetes)) == avant
 	Reseau.hote("jugement")
 	await _attendre(0.5)
+	# Le premier jugé devient L'Usurier : son débiteur (le 2e joueur) perd 2 points si la quête échoue.
+	var sv = Reseau.serveur
+	var f0 = sv.joueurs[sv.jugement.ordre[0]]
+	var f1 = sv.joueurs[sv.jugement.ordre[1]]
+	f0.quetes[0] = {"id": "usurier", "type": "principale", "cibles": [], "partenaire": -1}
 	var n: int = Reseau.jugement.n
 	for i in n:
 		Reseau.hote("reveler")
 		await _attendre(0.3)
 		for k in Reseau.jugement.quetes.size():
 			Reseau.serveur.verdict_animateur(k, (i + k) % 2 == 0)
+		if i == 0:
+			var avant_dette: int = sv._points(f1)
+			Reseau.hote("debiteur", [0, f0.c])
+			Reseau.hote("debiteur", [0, f1.c])
+			sv.verdict_animateur(0, true)
+			var rembourse: int = sv._points(f1)
+			sv.verdict_animateur(0, false)
+			await _attendre(0.3)
+			rapport["dette"] = {"avant": avant_dette, "rembourse": rembourse, "impaye": sv._points(f1),
+				"soi_meme_refuse": Reseau.jugement.debiteurs[0] == f1.c, "affiche": Reseau.jugement.dettes[0]}
+			rapport["dette_ok"] = rapport.dette.rembourse == avant_dette and rapport.dette.impaye == avant_dette - 2 and rapport.dette.soi_meme_refuse
 		await _attendre(0.3)
 		if i == 0:
 			await _capture("jugement")

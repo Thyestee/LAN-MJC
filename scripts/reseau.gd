@@ -376,6 +376,12 @@ func s_voter(k: int, oui: bool) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
+func s_debiteur(k: int, c: int) -> void:
+	if serveur:
+		serveur.designer_debiteur(_expediteur(), k, c)
+
+
+@rpc("any_peer", "call_remote", "reliable")
 func s_poignard(c: int) -> void:
 	if serveur:
 		serveur.voter_poignard(_expediteur(), c)

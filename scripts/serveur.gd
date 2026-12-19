@@ -17,7 +17,8 @@ var _prochain_virtuel := 1000
 var id := ""
 var nom := ""
 var phase := "salon" # salon, revelation, jeu, jugement, resultats
-var options := {"secondaire": true, "pactes": true, "changement": true, "destin": "normal"}
+const MAX_CHANGEMENTS := 5
+var options := {"secondaire": true, "pactes": true, "changement": 1, "destin": "normal"}
 var joueurs := {} # jeton -> fiche
 var off: Array = [] # quêtes désactivées dans le grimoire
 var pantheon := {}
@@ -143,7 +144,7 @@ func rejoindre(peer: int, jeton: String, pseudo: String, c: int, version: String
 			r.refuser(peer, "Le salon est complet (%d joueurs)." % r.MAX_JOUEURS)
 			return
 		f = {"jeton": jeton, "peer": peer, "c": -1, "pseudo": "", "connecte": true, "lu": false,
-			"change": false, "elimine": false, "quetes": [], "ordres": []}
+			"changes": 0, "rejetees": [], "elimine": false, "quetes": [], "ordres": []}
 		joueurs[jeton] = f
 		f.c = c if _libre(c, jeton) else _premiere_libre()
 		f.pseudo = _pseudo(pseudo, jeton)
@@ -234,6 +235,7 @@ static func _tok(c: int) -> String:
 # Les quêtes d'un joueur, prêtes à afficher : {A}, {B}, {P} deviennent {c:N}.
 func _quetes_pour(f, pour_jugement: bool) -> Array:
 	var liste := []
+	var restants := _restants(f)
 	for qj in f.quetes:
 		var q = _index.get(qj.id)
 		if q == null:
@@ -255,7 +257,8 @@ func _quetes_pour(f, pour_jugement: bool) -> Array:
 		liste.append({
 			"type": qj.type, "cat": q.cat, "cat_nom": cat.nom, "icone": cat.icone, "titre": q.titre,
 			"recit": q.get("recit", ""), "objectifs": objs, "points": q.points,
-			"peut_changer": not pour_jugement and phase == "revelation" and options.changement and not f.change and qj.partenaire < 0,
+			"peut_changer": not pour_jugement and phase == "revelation" and restants > 0 and qj.partenaire < 0,
+			"changes_restants": restants,
 		})
 	return liste
 
@@ -310,7 +313,8 @@ func distribuer() -> String:
 		f.quetes = []
 		f.ordres = []
 		f.lu = false
-		f.change = false
+		f.changes = 0
+		f.rejetees = []
 		f.elimine = false
 	var libres := fiches.duplicate()
 	libres.shuffle()
@@ -401,6 +405,18 @@ func _choisir_cibles(fiches: Array) -> void:
 				menaces[c] = true
 
 
+# Nombre de changements de quête par joueur : un entier de 0 à MAX_CHANGEMENTS (un booléen dans la 1.1).
+func _normaliser_options() -> void:
+	var n = options.get("changement", 1)
+	if n is bool:
+		n = 1 if n else 0
+	options.changement = clampi(int(n), 0, MAX_CHANGEMENTS)
+
+
+func _restants(f) -> int:
+	return maxi(0, options.changement - f.get("changes", 0))
+
+
 func marquer_lu(peer: int) -> void:
 	var f = _fiche_peer(peer)
 	if f and phase == "revelation" and not f.lu:
@@ -411,7 +427,7 @@ func marquer_lu(peer: int) -> void:
 
 func changer_quete(peer: int, index: int) -> void:
 	var f = _fiche_peer(peer)
-	if f == null or phase != "revelation" or not options.changement or f.change:
+	if f == null or phase != "revelation" or _restants(f) <= 0:
 		return
 	if index < 0 or index >= f.quetes.size() or f.quetes[index].partenaire >= 0:
 		return
@@ -421,10 +437,15 @@ func changer_quete(peer: int, index: int) -> void:
 			prises[qj.id] = true
 	var choix := _disponibles(f.quetes[index].type == "secondaire", joueurs.size()).filter(func(q):
 		return not q.get("duo", false) and not prises.has(q.id))
+	# On évite de redonner une quête que ce joueur a déjà écartée, tant que la réserve le permet.
+	var neuves := choix.filter(func(q): return not f.rejetees.has(q.id))
+	if not neuves.is_empty():
+		choix = neuves
 	if choix.is_empty():
 		return
+	f.rejetees.append(f.quetes[index].id)
 	f.quetes[index] = _nouvelle(choix.pick_random(), f.quetes[index].type, -1)
-	f.change = true
+	f.changes += 1
 	_choisir_cibles(_fiches())
 	sauver()
 	_envoyer_secrets(f)
@@ -557,9 +578,11 @@ func _debut_jugement() -> void:
 	for f in _fiches():
 		ordre.append(f.jeton)
 		var votes := []
+		var debiteurs := []
 		for qj in f.quetes:
 			votes.append({})
-		res[f.jeton] = {"revele": false, "votes": votes, "victoire": false, "bonus": 0}
+			debiteurs.append(-1)
+		res[f.jeton] = {"revele": false, "votes": votes, "debiteurs": debiteurs, "victoire": false, "bonus": 0}
 	jugement = {"etape": "revelations", "i": 0, "ordre": ordre, "res": res, "poignard": {}}
 	phase = "jugement"
 	_diffuser_jugement()
@@ -594,9 +617,47 @@ func _points(f) -> int:
 		if _verdict(rj.votes[k]) and _index.has(f.quetes[k].id):
 			total += _index[f.quetes[k].id].points
 	total += (1 if rj.victoire else 0) + rj.bonus
+	for d in _dettes_de(f):
+		total -= d.points
 	if _gagnants_poignard().has(f.c):
 		total += 1
 	return total
+
+
+# Dettes impayées de ce joueur : quêtes « à dette » échouées (comme L’Usurier) dont il a été désigné débiteur.
+func _dettes_de(f) -> Array:
+	var liste := []
+	for g in _fiches():
+		if g == f or not jugement.res.has(g.jeton):
+			continue
+		var rg = jugement.res[g.jeton]
+		var debiteurs: Array = rg.get("debiteurs", [])
+		for k in mini(debiteurs.size(), g.quetes.size()):
+			var q = _index.get(g.quetes[k].id)
+			if q and q.get("dette", 0) > 0 and debiteurs[k] == f.c and not _verdict(rg.votes[k]):
+				liste.append({"c": g.c, "titre": q.titre, "points": q.dette})
+	return liste
+
+
+# Le créancier (ou l’hôte) désigne qui lui doit de l’or ; -1 efface.
+func designer_debiteur(peer: int, k: int, c: int, par_hote := false) -> void:
+	if phase != "jugement" or jugement.etape != "revelations":
+		return
+	var f = joueurs[jugement.ordre[jugement.i]]
+	var rj = jugement.res[f.jeton]
+	var demandeur = _fiche_peer(peer)
+	if not par_hote and (demandeur == null or demandeur.jeton != f.jeton):
+		return
+	if not rj.revele or k < 0 or k >= f.quetes.size() or _index.get(f.quetes[k].id, {}).get("dette", 0) <= 0:
+		return
+	if c != -1 and (c == f.c or _fiche_couleur(c) == null):
+		return
+	if not rj.has("debiteurs"):
+		rj.debiteurs = []
+		for x in f.quetes:
+			rj.debiteurs.append(-1)
+	rj.debiteurs[k] = c
+	_diffuser_jugement()
 
 
 func etat_jugement() -> Dictionary:
@@ -611,15 +672,19 @@ func etat_jugement() -> Dictionary:
 	var rj = jugement.res[f.jeton]
 	var votes := []
 	var verdicts := []
+	var dettes := []
 	for k in f.quetes.size():
 		var v: Dictionary = rj.votes[k]
 		var oui := v.values().count(true)
 		votes.append({"oui": oui, "non": v.size() - oui, "detail": v.duplicate()})
 		verdicts.append(_verdict(v))
+		var q = _index.get(f.quetes[k].id)
+		dettes.append(q.get("dette", 0) if q else 0)
 	return {
 		"etape": "revelations", "i": jugement.i, "n": jugement.ordre.size(), "c": f.c, "pseudo": f.pseudo,
 		"revele": rj.revele, "quetes": _quetes_pour(f, true) if rj.revele else [], "votes": votes,
 		"verdicts": verdicts, "victoire": rj.victoire, "bonus": rj.bonus, "total": _points(f),
+		"dettes": dettes, "debiteurs": rj.get("debiteurs", []).duplicate(), "impayes": _dettes_de(f),
 	}
 
 
@@ -660,7 +725,7 @@ func _proclamer() -> void:
 			reussies += int(ok)
 			quetes.append({"titre": q.titre if q else "?", "ok": ok, "points": q.points if q else 0, "type": f.quetes[k].type})
 		lignes.append({"c": f.c, "pseudo": f.pseudo, "quetes": quetes, "reussies": reussies, "victoire": rj.victoire,
-			"bonus": rj.bonus, "poignard": gagnants.has(f.c), "total": _points(f)})
+			"bonus": rj.bonus, "poignard": gagnants.has(f.c), "dettes": _dettes_de(f), "total": _points(f)})
 	lignes.sort_custom(func(a, b): return a.total > b.total)
 	for l in lignes:
 		var cle: String = l.pseudo.to_lower()
@@ -690,7 +755,8 @@ func _retour_salon() -> void:
 		f.quetes = []
 		f.ordres = []
 		f.lu = false
-		f.change = false
+		f.changes = 0
+		f.rejetees = []
 		f.elimine = false
 	phase = "salon"
 	jugement = {}
@@ -717,6 +783,7 @@ func action_hote(action: String, arg: Variant = null) -> void:
 		"options":
 			if phase == "salon" and arg is Dictionary:
 				options.merge(arg, true)
+				_normaliser_options()
 				_sauver_hote()
 				maj_tous()
 		"participer":
@@ -800,6 +867,9 @@ func action_hote(action: String, arg: Variant = null) -> void:
 			if rj:
 				rj.victoire = not rj.victoire
 				_diffuser_jugement()
+		"debiteur":
+			if arg is Array and arg.size() == 2:
+				designer_debiteur(0, int(arg[0]), int(arg[1]), true)
 		"bonus":
 			if rj:
 				rj.bonus = clampi(rj.bonus + int(arg), -9, 9)
@@ -845,11 +915,17 @@ func _charger_partie() -> void:
 	nom = d.nom
 	phase = d.phase
 	options.merge(d.options, true)
+	_normaliser_options()
 	joueurs = d.joueurs
 	horloge = d.horloge
 	destin = d.destin
 	jugement = d.jugement
 	for f in joueurs.values():
+		# Sauvegardes de la 1.1 : un seul changement possible, noté par un booléen.
+		if not f.has("changes"):
+			f.changes = 1 if f.get("change", false) else 0
+			f.rejetees = []
+			f.erase("change")
 		if hors_ligne:
 			_prochain_virtuel = maxi(_prochain_virtuel, f.peer + 1)
 		else:
@@ -861,6 +937,7 @@ func _charger_hote() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(FICHIER_HOTE)
 	options.merge(cfg.get_value("hote", "options", {}), true)
+	_normaliser_options()
 	off = cfg.get_value("hote", "off", [])
 	pantheon = cfg.get_value("hote", "pantheon", {})
 	historique = cfg.get_value("hote", "historique", [])

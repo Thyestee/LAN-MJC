@@ -21,7 +21,7 @@ static func _mes_quetes(avec_changement: bool) -> Control:
 			var h := W.hbox()
 			h.alignment = BoxContainer.ALIGNMENT_END
 			var index := i
-			h.add_child(W.bouton("Changer cette quête", func():
+			h.add_child(W.bouton(Salon.libelle_changer(q), func():
 				Reseau.demander("s_changer", [index]), "", 14))
 			pied = h
 		v.add_child(W.carte_quete(q, pied))

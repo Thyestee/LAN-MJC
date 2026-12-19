@@ -419,12 +419,13 @@ const QUETES = [
     ],
   },
   {
-    "id": "usurier", "cat": "manigance", "points": 2,
+    "id": "usurier", "cat": "manigance", "points": 2, "dette": 2,
     "titre": "L’Usurier",
     "recit": "Prêter, c’est donner. Avec intérêts.",
     "objectifs": [
-      "Prête au moins 300 d’or à un joueur, en annonçant le contrat à voix haute.",
-      "Il doit te rembourser au moins 400 avant la fin de la partie.",
+      "Prête au moins 300 d’or à un joueur, en annonçant le contrat à voix haute : il te rendra 400 avant la fin de la partie, sinon il perdra 2 points.",
+      "S’il te rembourse au moins 400, ta quête est accomplie.",
+      "S’il ne rembourse pas, tu ne gagnes rien, mais au Jugement tu désignes ton débiteur : il perd 2 points.",
     ],
   },
   {
