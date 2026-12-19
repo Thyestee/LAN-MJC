@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="or" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff3b8"/>
+      <stop offset="0.45" stop-color="#e0a72e"/>
+      <stop offset="0.5" stop-color="#7d4c0c"/>
+      <stop offset="1" stop-color="#ffd45a"/>
+    </linearGradient>
+    <linearGradient id="fond" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d2a44"/>
+      <stop offset="1" stop-color="#070b14"/>
+    </linearGradient>
+  </defs>
+  <path d="M64 6 L114 22 V62 C114 92 92 112 64 122 C36 112 14 92 14 62 V22 Z" fill="url(#or)" stroke="#2b1a03" stroke-width="3"/>
+  <path d="M64 16 L104 29 V62 C104 86 86 102 64 111 C42 102 24 86 24 62 V29 Z" fill="url(#fond)"/>
+  <g fill="url(#or)" stroke="#2b1a03" stroke-width="1.5">
+    <g transform="rotate(-40 64 64)"><path d="M64 22 l5 7 v42 h-10 v-42 z"/><rect x="50" y="71" width="28" height="6"/><rect x="61" y="77" width="6" height="14"/><circle cx="64" cy="95" r="4.5"/></g>
+    <g transform="rotate(40 64 64)"><path d="M64 22 l5 7 v42 h-10 v-42 z"/><rect x="50" y="71" width="28" height="6"/><rect x="61" y="77" width="6" height="14"/><circle cx="64" cy="95" r="4.5"/></g>
+  </g>
+</svg>
