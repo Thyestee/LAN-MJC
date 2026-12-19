@@ -455,3 +455,8 @@ func r_resultats(res: Dictionary) -> void:
 @rpc("authority", "call_remote", "reliable")
 func r_refus(raison: String) -> void:
 	fermer(raison)
+
+
+@rpc("authority", "call_remote", "reliable")
+func r_info(texte: String) -> void:
+	info.emit(texte)

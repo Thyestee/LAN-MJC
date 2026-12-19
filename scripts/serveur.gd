@@ -131,6 +131,17 @@ func _pseudo(p: String, jeton: String) -> String:
 	return p
 
 
+# Un pseudo déjà porté par un autre joueur du salon (sans tenir compte des majuscules) ; "" si libre.
+func _pseudo_pris(p: String, jeton: String) -> String:
+	p = p.strip_edges().replace("\n", " ").left(16)
+	if p == "" or hors_ligne:
+		return ""
+	for f in joueurs.values():
+		if f.jeton != jeton and f.pseudo.to_lower() == p.to_lower():
+			return "Le pseudo « %s » est déjà pris dans ce salon : choisis-en un autre." % f.pseudo
+	return ""
+
+
 func rejoindre(peer: int, jeton: String, pseudo: String, c: int, version: String) -> void:
 	if version != r.VERSION:
 		r.refuser(peer, "Ton client est en version %s, celui de l’hôte en %s : prenez la même version." % [version, r.VERSION])
@@ -143,6 +154,14 @@ func rejoindre(peer: int, jeton: String, pseudo: String, c: int, version: String
 		if joueurs.size() >= r.MAX_JOUEURS:
 			r.refuser(peer, "Le salon est complet (%d joueurs)." % r.MAX_JOUEURS)
 			return
+		var pris := _pseudo_pris(pseudo, jeton)
+		if pris != "":
+			if peer == 1:
+				r.info.emit(pris) # l'hôte qui veut jouer : on ne ferme pas son salon
+				maj_tous()
+			else:
+				r.refuser(peer, pris)
+			return
 		f = {"jeton": jeton, "peer": peer, "c": -1, "pseudo": "", "connecte": true, "lu": false,
 			"changes": 0, "rejetees": [], "elimine": false, "quetes": [], "ordres": []}
 		joueurs[jeton] = f
@@ -154,7 +173,7 @@ func rejoindre(peer: int, jeton: String, pseudo: String, c: int, version: String
 			return
 		f.peer = peer
 		f.connecte = true
-		if phase == "salon":
+		if phase == "salon" and _pseudo_pris(pseudo, jeton) == "":
 			f.pseudo = _pseudo(pseudo, jeton)
 	maj_tous()
 	_envoyer_tout(f)
@@ -182,7 +201,11 @@ func changer_couleur(peer: int, c: int) -> void:
 func changer_pseudo(peer: int, p: String) -> void:
 	var f = _fiche_peer(peer)
 	if f and phase == "salon":
-		f.pseudo = _pseudo(p, f.jeton)
+		var pris := _pseudo_pris(p, f.jeton)
+		if pris != "":
+			r.envoyer(peer, "r_info", [pris])
+		else:
+			f.pseudo = _pseudo(p, f.jeton)
 		maj_tous()
 		r.envoyer(peer, "r_moi", [_moi(f)])
 

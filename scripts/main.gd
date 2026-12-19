@@ -20,6 +20,8 @@ var _statut: Label
 var _outils: HFlowContainer
 var _reconstruire := false
 var _ecran := ""
+var _avait_quetes := false
+var _phase_vue := ""
 
 
 func _ready() -> void:
@@ -27,13 +29,17 @@ func _ready() -> void:
 	DisplayServer.window_set_min_size(Vector2i(1024, 640))
 	DisplayServer.window_set_title("LAN MJC — Quêtes secrètes")
 	_structure()
-	Reseau.etat_change.connect(func(): _reconstruire = true)
+	Reseau.etat_change.connect(func():
+		_reconstruire = true
+		_appels())
 	Reseau.salons_maj.connect(func(): _reconstruire = true)
 	Reseau.evenement.connect(_sur_evenement)
 	Reseau.ordre_secret.connect(_sur_ordre)
 	Reseau.quitte.connect(_sur_quitte)
 	Reseau.info.connect(message)
-	Reseau.ordre_animateur.connect(func(c, texte): Animateur.annoncer_ordre(self, c, texte))
+	Reseau.ordre_animateur.connect(func(c, texte):
+		Notif.jouer("ordre")
+		Animateur.annoncer_ordre(self, c, texte))
 	if Reseau.numero_test > 0:
 		DisplayServer.window_set_title("LAN MJC — Client de test %d" % Reseau.numero_test)
 		Reseau.profil.pseudo = "Testeur %d" % Reseau.numero_test
@@ -199,6 +205,9 @@ func _maj_entete() -> void:
 		_maj_entete.call_deferred())
 	plein.tooltip_text = "F11"
 	_outils.add_child(plein)
+	var son := _outil("Son : %d %%" % Notif.volume if Notif.volume > 0 else "Son coupé", _fenetre_son)
+	son.tooltip_text = "Volume des notifications sonores"
+	_outils.add_child(son)
 	if Reseau.animateur:
 		_statut.text = "Mode animateur, hors ligne\nTu vois les quêtes de tous les joueurs"
 	elif not Reseau.clients_test.is_empty():
@@ -340,6 +349,7 @@ func message(texte: String) -> void:
 
 func _sur_evenement(ev: Dictionary) -> void:
 	DisplayServer.window_request_attention()
+	Notif.jouer("destin" if ev.type == "debut" else "appel")
 	var corps := W.vbox(12)
 	if ev.type == "debut":
 		var haut := W.label("COUP DU DESTIN", "Titre", 16)
@@ -363,6 +373,7 @@ func _sur_evenement(ev: Dictionary) -> void:
 
 func _sur_ordre(texte: String) -> void:
 	DisplayServer.window_request_attention()
+	Notif.jouer("ordre")
 	var corps := W.vbox(12)
 	var avert := W.paragraphe("Toi seul vois cet ordre. Ne le montre à personne… et n’oublie pas d’en réclamer la récompense au Jugement.", "Doux", 16)
 	avert.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -370,6 +381,60 @@ func _sur_ordre(texte: String) -> void:
 	corps.add_child(W.riche("[center][b]%s[/b][/center]" % W.bb(texte), 22))
 	var m := modale("Ordre secret", corps, 640)
 	bouton_modale(m, "J’ai compris", Callable(), "BoutonPrincipal")
+
+
+# Sonne quand mes quêtes arrivent et quand le Jugement s’ouvre.
+func _appels() -> void:
+	var a_quetes := not Reseau.mes_quetes.is_empty()
+	if a_quetes and not _avait_quetes:
+		Notif.jouer("appel")
+	_avait_quetes = a_quetes
+	var phase: String = Reseau.salon.get("phase", "")
+	if phase == "jugement" and _phase_vue != "jugement":
+		Notif.jouer("appel")
+	_phase_vue = phase
+
+
+func _fenetre_son() -> void:
+	var v := W.vbox(14)
+	v.add_child(W.paragraphe("Une notification sonore retentit pour les coups du destin, les ordres secrets, l’arrivée de tes quêtes et l’ouverture du Jugement.", "Doux", 16))
+	var h := W.hbox(12)
+	var curseur := HSlider.new()
+	curseur.name = "volume"
+	curseur.min_value = 0
+	curseur.max_value = 100
+	curseur.step = 5
+	curseur.value = Notif.volume
+	curseur.custom_minimum_size = Vector2(320, 28)
+	curseur.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	curseur.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var valeur := W.label("", "Titre", 20)
+	valeur.custom_minimum_size.x = 90
+	var afficher := func(x: float):
+		valeur.text = "%d %%" % int(x) if x > 0 else "Coupé"
+	afficher.call(curseur.value)
+	curseur.value_changed.connect(func(x):
+		afficher.call(x)
+		Notif.regler(int(x))
+		_maj_entete())
+	curseur.drag_ended.connect(func(_c): Notif.jouer("appel"))
+	h.add_child(W.label("Volume", "", 17))
+	h.add_child(curseur)
+	h.add_child(valeur)
+	v.add_child(h)
+	var boutons := W.hbox(10)
+	boutons.alignment = BoxContainer.ALIGNMENT_CENTER
+	for n in [0, 25, 50, 75, 100]:
+		var niveau: int = n
+		boutons.add_child(W.bouton("Couper" if n == 0 else "%d %%" % n, func(): curseur.value = niveau, "", 14))
+	v.add_child(boutons)
+	var essais := W.hbox(10)
+	essais.alignment = BoxContainer.ALIGNMENT_CENTER
+	essais.add_child(W.bouton("Écouter : coup du destin", func(): Notif.jouer("destin"), "", 14))
+	essais.add_child(W.bouton("Écouter : ordre secret", func(): Notif.jouer("ordre"), "", 14))
+	v.add_child(essais)
+	var m := modale("Son", v, 600)
+	bouton_modale(m, "Fermer", Callable(), "BoutonPrincipal")
 
 
 func _sur_quitte(raison: String) -> void:

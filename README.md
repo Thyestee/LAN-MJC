@@ -6,8 +6,8 @@ Petit logiciel de LAN qui distribue automatiquement des **missions secrètes** a
 - **Réseau local** : chaque joueur lance LAN MJC sur son PC. L'un héberge, les autres rejoignent.
 - **Secret garanti** : chacun ne voit que ses propres quêtes, **l'organisateur compris**. Personne ne sait qui a quoi avant le Jugement.
 - **De 2 à 24 joueurs**, le maximum de Warcraft III Reforged, avec les 24 couleurs du jeu.
-- **87 quêtes** pensées pour les retournements de situation : trahisons, alliances, chasses, manigances, pactes secrets à deux et défis amusants. Beaucoup demandent une **annonce publique** (un serment, une prime, une fausse quête, une chanson…). Chaque cible est désignée par sa couleur.
-- **Coups du destin** pendant la partie, affichés en grand sur tous les écrans : alliances forcées, primes, ordres secrets…
+- **93 quêtes** simples et drôles, toutes faisables dans les premières minutes (aucune ne demande de survivre longtemps) : trahisons, alliances, chasses, manigances, pactes secrets à deux et défis amusants. Beaucoup demandent une **annonce publique** (un serment, une prime, une fausse quête, une chanson…). Chaque cible est désignée par sa couleur.
+- **Coups du destin** pendant la partie, affichés en grand sur tous les écrans avec une **notification sonore** (volume réglable avec le bouton *Son*) : alliances forcées, primes, ordres secrets…
 - **Jugement** à la fin : les quêtes sont révélées une par une, tout le monde vote, puis le Poignard d'or récompense la plus belle trahison. Les points s'accumulent dans le **Panthéon de la LAN**.
 - **Mode animateur** hors ligne, sur un seul PC, où l'animateur voit toutes les quêtes.
 - **Mode test** pour simuler une partie seul, avec plusieurs clients sur le même PC.
@@ -35,7 +35,7 @@ Télécharge `LAN-MJC-<version>-windows.zip`, décompresse-le et lance `LAN-MJC.
 
 1. **Tous les joueurs** lancent LAN MJC, sur le même réseau local (même box, même switch).
 2. **Un joueur héberge** : il entre son pseudo et clique sur *Héberger un salon*. S'il veut seulement arbitrer, il décoche *Je joue aussi* et ne reçoit alors aucune quête.
-3. **Les autres** entrent leur pseudo et cliquent sur *Rejoindre une partie* : le salon apparaît tout seul. Sinon, tapez l'adresse affichée en haut à gauche de l'écran de l'hôte (par exemple `192.168.1.20`).
+3. **Les autres** entrent leur pseudo et cliquent sur *Rejoindre une partie* : le salon apparaît tout seul. Sinon, tapez l'adresse affichée en haut à gauche de l'écran de l'hôte (par exemple `192.168.1.20`). Deux joueurs ne peuvent pas avoir le même pseudo dans un salon.
 4. **Chacun choisit sa couleur**, la même que dans Warcraft III. Une couleur déjà prise est barrée.
 5. L'hôte règle la partie (quête secondaire, pactes, nombre de changements de quête par joueur, fréquence du destin) et clique sur **Distribuer les quêtes**.
 6. Chacun lit ses quêtes **sur son propre écran**, peut en changer autant de fois que l'hôte l'a réglé (de 0 à 5 changements), puis clique sur *J'ai lu*.

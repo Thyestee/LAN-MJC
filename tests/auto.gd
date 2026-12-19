@@ -167,6 +167,15 @@ func _hote() -> void:
 	Reseau.demander("s_couleur", [prise])
 	await _attendre(0.3)
 	rapport["couleur_prise_refusee"] = Reseau.moi.c != prise
+	# Un pseudo déjà pris (même avec d'autres majuscules) doit être refusé, à l'arrivée comme au renommage.
+	var sv = Reseau.serveur
+	var nb_avant: int = sv.joueurs.size()
+	sv.rejoindre(999, "jeton-doublon", Reseau.salon.joueurs[1].pseudo.to_upper(), -1, Reseau.VERSION)
+	var f1 = sv._fiche_couleur(Reseau.salon.joueurs[1].c)
+	var ancien: String = f1.pseudo
+	sv.changer_pseudo(f1.peer, "hôte")
+	await _attendre(0.3)
+	rapport["pseudo_double_refuse"] = sv.joueurs.size() == nb_avant and not sv.joueurs.has("jeton-doublon") and f1.pseudo == ancien
 	m.Fenetres.grimoire(m)
 	await _attendre(0.5)
 	await _capture("grimoire")
@@ -274,6 +283,17 @@ func _animateur() -> void:
 	await _attendre(0.4)
 	await _capture("couleur")
 	_fermer_modales()
+	# Fenêtre du son : le volume réglé est enregistré.
+	m._fenetre_son()
+	await _attendre(0.3)
+	var curseur = m.find_child("volume", true, false)
+	if curseur:
+		curseur.value = 40
+	await _attendre(0.3)
+	await _capture("son")
+	rapport["volume"] = [Notif.volume, ConfigFile.new().load("user://reglages.cfg") == OK]
+	_fermer_modales()
+	await _attendre(0.3)
 	Reseau.hote("distribuer")
 	await _attendre(0.5)
 	rapport["phase_apres_distribution"] = _phase()
