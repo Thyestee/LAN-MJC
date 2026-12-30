@@ -85,7 +85,7 @@ const JEUX = {
     "sortir": "Absent", "sorti": "absent",
     "mise_en_place": _SERIE + """5. Une partie, c’est une série de 3 à 6 courses. À plus de 4 joueurs, tournez pour que tout le monde se croise.
 6. L’hôte lance l’horloge de LAN MJC au premier départ.""",
-    "notes": "• [i]Manche[/i] : jusqu’à ce qu’il ne reste qu’un coureur à l’écran. [i]Course[/i] : plusieurs manches, jusqu’à la victoire finale. [i]Partie[/i] : toutes les courses jouées avant le Jugement.",
+    "notes": "• [i]Manche[/i] : jusqu’à ce qu’il ne reste qu’un coureur à l’écran. [i]Course[/i] : plusieurs manches, jusqu’à la victoire finale. [i]Partie[/i] : toutes les courses jouées avant le Jugement.\n• [b]Suivi en jeu[/b] : sur l’écran de jeu, clique sur ta place (1 à 4) dans le bandeau en haut de SpeedRunners. Un overlay affiche l’avancement de tes quêtes, et celles qui se jouent entièrement en jeu sont vérifiées toutes seules ; les autres se votent. Les compteurs d’objets n’arrivent qu’à la fin de chaque course : terminez-la avant d’ouvrir le Jugement.",
   },
   "strikers": {
     "nom": "Strikers Club", "devise": "Onze d’intrigants", "icone": "ballon", "max": 16,

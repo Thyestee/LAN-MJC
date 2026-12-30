@@ -4,6 +4,8 @@ extends SceneTree
 
 const Donnees := preload("res://scripts/donnees.gd")
 const Serveur := preload("res://scripts/serveur.gd")
+const Regles := preload("res://scripts/suivi/regles.gd")
+const Compteurs := preload("res://scripts/suivi/compteurs.gd")
 
 var erreurs := 0
 
@@ -53,6 +55,8 @@ func _init() -> void:
 				for mauvais in ["<", ">", "|", "(s)", "(en)", "  ", " .", "..", " ,"]:
 					if t.contains(mauvais):
 						_err("texte suspect « %s » : %s niveau %d : %s" % [mauvais, cle, n, t])
+			if q.has("suivi"):
+				_controler_suivi(q)
 			if versions[0] == versions[2]:
 				_err("même texte pour débutant et expert : " + cle)
 		for e in Donnees.destins(jeu):
@@ -140,3 +144,30 @@ func _ancienne_partie(faux) -> void:
 	print("20 joueurs sur Meccha : ", u.distribuer())
 	if u.phase != "salon":
 		_err("distribution au-delà du maximum")
+
+
+# Une quête vérifiée par le jeu doit annoncer exactement ce que sa règle mesure.
+func _controler_suivi(q: Dictionary) -> void:
+	var s: Dictionary = q.suivi
+	if not Regles.TYPES.has(s.type):
+		_err("règle inconnue : " + q.id)
+	for c in s.get("cles", []):
+		if not Compteurs.CLES.has(c):
+			_err("compteur inconnu %s : %s" % [c, q.id])
+	if s.type in ["stat", "stat_match", "sobre"] and s.get("cles", []).is_empty():
+		_err("règle sans compteur : " + q.id)
+	if s.type in ["devant", "chute", "cible_gagne"] and q.get("cibles", 0) < 1:
+		_err("règle sans cible : " + q.id)
+	if s.type in ["finale_avec", "course_au"] and not q.get("duo", false):
+		_err("règle sans partenaire : " + q.id)
+	for n in 3:
+		var r := Regles.pour(q, n, [1], 2)
+		var texte := " ".join(Donnees.objectifs(q, n))
+		var attendu := []
+		if s.type == "sobre":
+			attendu.append(r.max)
+		elif s.get("but") is Array:
+			attendu.append(r.but)
+		for x in attendu:
+			if RegEx.create_from_string("\\b%d\\b" % x).search(texte) == null:
+				_err("%s niveau %d : la règle attend %d, pas le texte : %s" % [q.id, n, x, texte])

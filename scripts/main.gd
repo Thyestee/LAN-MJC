@@ -38,6 +38,7 @@ func _ready() -> void:
 	Reseau.etat_change.connect(func():
 		_reconstruire = true
 		_appels())
+	Suivi.change.connect(func(): _reconstruire = true)
 	Reseau.salons_maj.connect(func(): _reconstruire = true)
 	Reseau.evenement.connect(_sur_evenement)
 	Reseau.ordre_secret.connect(_sur_ordre)

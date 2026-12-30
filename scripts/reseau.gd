@@ -404,6 +404,18 @@ func s_niveau(n: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
+func s_case(n: int) -> void:
+	if serveur:
+		serveur.changer_case(_expediteur(), n)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func s_suivi(colis: Dictionary) -> void:
+	if serveur:
+		serveur.noter_suivi(_expediteur(), colis)
+
+
+@rpc("any_peer", "call_remote", "reliable")
 func s_lu() -> void:
 	if serveur:
 		serveur.marquer_lu(_expediteur())

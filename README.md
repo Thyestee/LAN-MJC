@@ -6,7 +6,7 @@ Petit logiciel de LAN qui distribue automatiquement des **missions secrètes** a
 |---|---|---|
 | Warcraft III (alliance libre) | 93 | 2 à 24 |
 | Rocket League | 46 | 2 à 16 |
-| SpeedRunners | 44 | 2 à 16 |
+| SpeedRunners | 54 | 2 à 16 |
 | Strikers Club | 45 | 2 à 16 |
 | BAPBAP | 44 | 2 à 16 |
 | Meccha Chameleon | 45 | 2 à 16 |
@@ -21,6 +21,7 @@ Si le jeu accueille moins de monde que le salon, on tourne à chaque match ou à
 - **Des quêtes** simples et drôles : trahisons, alliances, chasses, manigances, pactes secrets à deux et défis amusants. Beaucoup demandent une **annonce publique** (un serment, une prime, une fausse quête, une chanson…). Chaque cible est désignée par sa couleur.
 - **Coups du destin** pendant la partie, affichés en grand sur tous les écrans avec une **notification sonore** (volume réglable avec le bouton *Son*) : alliances forcées, primes, ordres secrets…
 - **Jugement** à la fin : les quêtes sont révélées une par une, tout le monde vote, puis le Poignard d'or récompense la plus belle trahison. Les points s'accumulent dans le **Panthéon de la LAN**.
+- **Suivi automatique sur SpeedRunners** : un overlay montre l'avancement de tes quêtes pendant la course, et celles qui se jouent entièrement en jeu sont vérifiées sans vote.
 - **Mode animateur** hors ligne, sur un seul PC, où l'animateur voit toutes les quêtes.
 - **Mode test** pour simuler une partie seul, avec plusieurs clients sur le même PC.
 
@@ -76,6 +77,23 @@ Pour essayer LAN MJC seul : sur l'accueil, clique sur **Simuler une partie** et 
 - **Mélangez les équipes** (ou les chasseurs) à chaque fois : certaines quêtes attendent que ta cible soit ton coéquipier, d'autres ton adversaire.
 - Les détails de chaque jeu sont dans le bouton *Règles*.
 
+## Le suivi de SpeedRunners
+
+Quand la partie est lancée sur SpeedRunners, un petit overlay affiche tes quêtes par-dessus le jeu. Il ne prend ni le clavier ni la souris.
+
+1. Sur l'écran de jeu de LAN MJC, chacun clique sur **sa place (1 à 4)** dans le bandeau en haut de SpeedRunners. Sans cela, les manches ne peuvent pas être attribuées. À plus de quatre, changez de place à chaque rotation, *entre deux manches* ; celui qui attend clique sur *Je ne cours pas*.
+2. L'overlay a trois modes : *Complet*, *Discret* (seulement l'avancement, pour que les voisins n'apprennent rien) et *Masqué*. On choisit aussi son coin et son écran.
+3. Au Jugement, les quêtes entièrement jouables en jeu portent la mention **Vérifiée par le jeu**. Celles qui ont une part de vraie vie (défi à voix haute, politesse, chanson…) passent au vote, avec le relevé du jeu en appui quand il existe.
+4. Si le suivi s'est trompé, l'hôte clique sur **Contester** et tout le monde vote. Une quête que le suivi n'a pas pu observer passe aussi au vote.
+
+Comment ça marche : LAN MJC lit le bandeau affiché à l'écran (éliminés et points) et les compteurs que SpeedRunners confie à Steam (objets, dépassements, tacles…). Il ne touche ni au jeu ni à sa mémoire. À savoir :
+
+- Les compteurs ne sont écrits qu'**à la fin de chaque match** : ces quêtes avancent d'un coup, pas en direct. Terminez le match avant d'ouvrir le Jugement.
+- Il faut SpeedRunners sur Steam, en **fenêtré sans bordure ou plein écran 16:9**, bandeau visible. Le suivi a été réglé en 1920 × 1080.
+- En entraînement (*Practice*), SpeedRunners n'enregistre pas toujours ses compteurs. Si ceux d'un match manquent, un échec n'est jamais prononcé d'office : la quête passe au vote.
+- Rien ne doit cacher le bandeau (fenêtre flottante, autre overlay). Si une case est cachée, le vainqueur de la manche peut rester inconnu.
+- Le suivi ne fonctionne pas en mode animateur.
+
 ## Le niveau
 
 Chacun règle son niveau dans le salon ; en mode animateur, l'animateur clique sur le niveau du joueur. Une même quête demande par exemple 1, 2 ou 4 arrêts. Un pacte secret se joue au niveau du moins expérimenté des deux.
@@ -91,7 +109,7 @@ Chacun règle son niveau dans le salon ; en mode animateur, l'animateur clique s
 
 | Source | Points |
 |---|---|
-| Quête accomplie (vote des joueurs, l'égalité compte comme réussie) | valeur de la quête (1 à 3) |
+| Quête accomplie (vote des joueurs ou, sur SpeedRunners, vérification par le jeu ; l'égalité compte comme réussie) | valeur de la quête (1 à 3) |
 | Vainqueur de la partie | +1 |
 | Bonus gagnés pendant les coups du destin | selon l'événement |
 | Poignard d'or (plus belle trahison, élue par tous) | +1 |

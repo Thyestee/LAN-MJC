@@ -3,6 +3,8 @@
 ## Le rôle « vitrine » photographie le menu, puis chaque jeu à tour de rôle
 extends Node
 
+const Simule := preload("res://tests/suivi_simule.gd")
+
 var role := ""
 var sortie := ""
 var nb_joueurs := 3
@@ -23,13 +25,17 @@ func _ready() -> void:
 		elif a.begins_with("--jeu="):
 			jeu = a.substr(6)
 	rapport.role = role
-	get_tree().create_timer(150.0).timeout.connect(func():
+	if jeu == "speed" and role != "reel":
+		Suivi.source = func(): return null # le bandeau est inventé : on ne lit pas l’écran
+	get_tree().create_timer(600.0 if role == "reel" else 150.0).timeout.connect(func():
 		rapport.erreurs.append("délai dépassé")
 		_fin())
 	if role == "hote":
 		_hote()
 	elif role == "animateur":
 		_animateur()
+	elif role == "reel":
+		_reel()
 	elif role == "vitrine":
 		_vitrine()
 	elif role == "test":
@@ -123,6 +129,8 @@ func _client(n: int) -> void:
 	if n == 1:
 		await _capture("destin")
 	_fermer_modales()
+	if jeu == "speed":
+		await _suivre(n)
 	rapport.vu_salon.append(var_to_str(Reseau.salon) + var_to_str(Reseau.journal))
 	await _jusqua(func(): return _phase() == "jugement", 40.0, "jugement")
 	var reveles := {}
@@ -218,6 +226,9 @@ func _hote() -> void:
 	var chemin := OS.get_user_data_dir().path_join("partie_en_cours.dat")
 	rapport["sauvegarde"] = FileAccess.get_file_as_bytes(chemin).size()
 	DirAccess.copy_absolute(chemin, sortie.path_join("partie_chiffree.dat"))
+	if jeu == "speed":
+		Simule.imposer()
+		await _attendre(0.5)
 	Reseau.hote("commencer")
 	await _attendre(0.5)
 	Reseau.hote("horloge")
@@ -229,10 +240,14 @@ func _hote() -> void:
 	await _attendre(2.0)
 	Reseau.hote("eliminer", Reseau.salon.joueurs[2].c)
 	await _attendre(0.8)
+	if jeu == "speed":
+		await _suivre(0)
+		await _attendre(2.0)
 	await _capture("jeu")
 	rapport.vu_salon.append(var_to_str(Reseau.salon) + var_to_str(Reseau.journal))
 	Reseau.hote("jugement")
 	await _attendre(1.0)
+	rapport["jugement_scelle"] = var_to_str(Reseau.jugement)
 	var n: int = Reseau.jugement.n
 	var reveles := {}
 	for i in n:
@@ -243,6 +258,17 @@ func _hote() -> void:
 		for q in j.quetes:
 			t.append(q.titre)
 		reveles[str(j.c)] = t
+		if j.get("suivis", []).any(func(x): return not x.is_empty()):
+			rapport.get_or_add("suivis", {})[str(j.c)] = j.suivis.duplicate(true)
+			if i == 0:
+				var avant: bool = j.verdicts[0]
+				Reseau.hote("contester", 0)
+				await _attendre(0.4)
+				var pendant: Dictionary = Reseau.jugement.suivis[0]
+				await _capture("conteste")
+				Reseau.hote("contester", 0)
+				await _attendre(0.4)
+				rapport["contestation_ok"] = pendant.contestee and not pendant.tranchee and Reseau.jugement.suivis[0].tranchee and Reseau.jugement.verdicts[0] == avant
 		for k in j.quetes.size():
 			Reseau.demander("s_voter", [k, true])
 		if i == 0:
@@ -274,6 +300,24 @@ func _hote() -> void:
 	await _attendre(1.0)
 	_fin()
 
+
+
+# SpeedRunners : choisir sa case, vivre le match inventé, comparer le suivi à ce qui est attendu.
+func _suivre(n: int) -> void:
+	Reseau.demander("s_case", [n if n < 4 else -1])
+	await _jusqua(func(): return Reseau.salon.joueurs.filter(func(j): return j.case >= 0).size() >= mini(nb_joueurs, 4), 10.0, "cases")
+	await _attendre(0.3)
+	Simule.jouer()
+	await _attendre(0.4)
+	var etats := Suivi.resultats.map(func(r): return r.get("etat", ""))
+	rapport["suivi"] = Suivi.resultats.duplicate(true)
+	rapport["suivi_ok"] = n >= 4 or etats == Simule.attendu(n)
+	if Suivi.overlay:
+		for mode in ["discret", "complet"]:
+			Suivi.regler("mode", mode)
+			await _attendre(0.4)
+			await RenderingServer.frame_post_draw
+			Suivi.overlay.get_texture().get_image().save_png(sortie.path_join("%s_overlay_%s.png" % [role, mode]))
 
 func _fin() -> void:
 	var f := FileAccess.open(sortie.path_join(role + ".txt"), FileAccess.WRITE)
@@ -463,4 +507,49 @@ func _mode_test() -> void:
 	Reseau.quitter()
 	await _attendre(2.0)
 	rapport["clients_fermes"] = pids.all(func(p): return not OS.is_process_running(p))
+	_fin()
+
+
+# Suivi d'une vraie partie de SpeedRunners lancée à côté : tout est noté dans reel.log jusqu'à ce que « stop » existe.
+func _reel() -> void:
+	Reseau.profil.pseudo = "Hôte"
+	await _attendre(0.8)
+	m.choisir_jeu("speed")
+	Reseau.heberger("Essai réel", true, false)
+	await _attendre(0.5)
+	for k in 3:
+		Reseau.serveur.rejoindre(2000 + k, "faux%d" % k, "Joueur %d" % (k + 1), 3 + k, Reseau.VERSION)
+		Reseau.serveur.changer_case(2000 + k, k + 1)
+	await _attendre(0.3)
+	Reseau.hote("distribuer")
+	await _attendre(0.4)
+	Simule.imposer()
+	var f = Reseau.serveur._fiche_peer(1)
+	f.quetes[0].id = "sr-tenace"
+	f.quetes[0].cibles = [3]
+	f.quetes[1].id = "sr-kangourou"
+	Reseau.serveur._envoyer_tout(f)
+	Reseau.hote("commencer")
+	Reseau.demander("s_case", [0])
+	await _attendre(0.5)
+	var fa := FileAccess.open(sortie.path_join("reel.log"), FileAccess.WRITE)
+	var avant := ""
+	var cout := 0
+	var pire := 0
+	var n := 0
+	while not FileAccess.file_exists(sortie.path_join("stop")):
+		var t := Time.get_ticks_usec()
+		var cases: Array = Suivi.voir()
+		t = Time.get_ticks_usec() - t
+		cout += t
+		pire = maxi(pire, t)
+		n += 1
+		var ligne := " ".join(cases.map(func(c): return ("X" if c.sorti else "o") + str(c.points) if c.vu else "--")) + "  " + var_to_str(Suivi.journal).replace("\n", "") + "  " + var_to_str(Suivi.resultats).replace("\n", "")
+		if ligne != avant:
+			avant = ligne
+			fa.store_line(Time.get_time_string_from_system() + "  " + ligne)
+			fa.flush()
+		await _attendre(0.5)
+	fa.store_line("lecture d'écran : %d us en moyenne, %d us au pire, %d mesures" % [cout / maxi(n, 1), pire, n])
+	fa.close()
 	_fin()

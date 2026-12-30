@@ -24,6 +24,8 @@ static func _mes_quetes(avec_changement: bool) -> Control:
 			h.add_child(W.bouton(Salon.libelle_changer(q), func():
 				Reseau.demander("s_changer", [index]), "", 14))
 			pied = h
+		elif not avec_changement and not q.get("regle", {}).is_empty():
+			pied = _avancement(q, i)
 		v.add_child(W.carte_quete(q, pied))
 	for o in Reseau.mes_ordres:
 		var ordre := W.vbox(4)
@@ -130,6 +132,8 @@ static func jeu(m) -> Control:
 		a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		horloge.add_child(a)
 	gauche.add_child(W.cadre(horloge))
+	if Suivi.possible():
+		gauche.add_child(_suivi(m))
 	gauche.add_child(_destin(m, s))
 	h.add_child(gauche)
 
@@ -240,3 +244,85 @@ static func _chroniques() -> Control:
 		else:
 			v.add_child(W.riche("[color=@sombre]%s[/color]  [i][color=@doux]%s[/color][/i]" % [t, W.bb(ev.texte)], 14))
 	return W.cadre(v)
+
+
+# ---------------------------------------------------------------- suivi de SpeedRunners
+
+static func _avancement(q: Dictionary, i: int) -> Control:
+	var r: Dictionary = Suivi.resultat(i)
+	var l := W.label("", "", 15)
+	if r.is_empty():
+		return l
+	var suite := "%s : %d / %d" % [q.regle.get("quoi", "En jeu"), r.fait, r.but]
+	if r.etat == "reussie":
+		suite += "  ✓" if q.regle.mixte else "  ✓  accomplie"
+	elif r.etat == "ratee":
+		suite += "  ✗  ratée"
+	l.text = suite + ("  ·  le reste au Jugement" if q.regle.mixte else "")
+	l.add_theme_color_override("font_color", {"reussie": T.VERT, "ratee": T.ROUGE.lightened(0.2)}.get(r.etat, T.OR_CLAIR))
+	return l
+
+
+## Choix de sa case, réglages de l’overlay et état de la lecture.
+static func _suivi(m) -> Control:
+	var v := W.vbox(8)
+	v.add_child(W.titre("Suivi en jeu", 22))
+	v.add_child(W.paragraphe("Ta place dans le bandeau en haut de SpeedRunners :", "Doux", 14))
+	var occupants := {}
+	for j in Reseau.salon.get("joueurs", []):
+		if j.get("case", -1) >= 0:
+			occupants[j.case] = j.c
+	var mienne: int = Suivi.case_de(Reseau.moi.get("c", -1))
+	var cases := W.hbox(6)
+	for n in 4:
+		var place := n
+		var b := W.bouton(str(n + 1), func(): Reseau.demander("s_case", [place]), "BoutonChoisi" if n == mienne else "", 17)
+		b.name = "case_%d" % n
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if occupants.has(n):
+			b.icon = W.icone("roue", 14, "#" + W.couleur(occupants[n]).to_html(false))
+			b.tooltip_text = "%s (%s)" % [W.pseudo_de(occupants[n]), W.nom_couleur(occupants[n])]
+		cases.add_child(b)
+	v.add_child(cases)
+	v.add_child(W.bouton("Je ne cours pas", func(): Reseau.demander("s_case", [-1]), "BoutonChoisi" if mienne < 0 else "", 13))
+	var etat := W.paragraphe("", "Doux", 13)
+	v.add_child(etat)
+	m.a_jour.append(func():
+		var vu: bool = Suivi.bandeau_vu >= 0 and Time.get_ticks_msec() - Suivi.bandeau_vu < 3000
+		etat.text = ("Bandeau : lu ✓" if vu else "Bandeau : pas à l’écran") + "\n" + _etat_compteurs())
+	v.add_child(W.separateur())
+	v.add_child(W.label("Overlay", "Titre", 16))
+	var modes := W.hbox(4)
+	for x in [["complet", "Complet"], ["discret", "Discret"], ["masque", "Masqué"]]:
+		var id: String = x[0]
+		var b := W.bouton(x[1], func(): Suivi.regler("mode", id), "BoutonChoisi" if Suivi.mode == id else "", 12)
+		b.name = "overlay_" + id
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		modes.add_child(b)
+	v.add_child(modes)
+	v.add_child(W.paragraphe("« Discret » n’affiche que l’avancement : tes voisins n’apprennent rien.", "Doux", 12))
+	var coins := W.hbox(4)
+	for x in [[0, "↖"], [1, "↗"], [2, "↙"], [3, "↘"]]:
+		var c: int = x[0]
+		var b := W.bouton(x[1], func(): Suivi.regler("coin", c), "BoutonChoisi" if Suivi.coin == c else "", 15)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		coins.add_child(b)
+	v.add_child(coins)
+	if DisplayServer.get_screen_count() > 1:
+		var ecrans := W.hbox(4)
+		var actuel: int = Suivi.ecran if Suivi.ecran >= 0 else DisplayServer.get_primary_screen()
+		for n in DisplayServer.get_screen_count():
+			var e := n
+			var b := W.bouton("Écran %d" % (n + 1), func(): Suivi.regler("ecran", e), "BoutonChoisi" if n == actuel else "", 12)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			ecrans.add_child(b)
+		v.add_child(ecrans)
+	return W.cadre(v)
+
+
+static func _etat_compteurs() -> String:
+	if Suivi.compteurs.chemin == "":
+		return "Compteurs Steam : introuvables. Lance SpeedRunners une fois."
+	if Suivi.dernier_releve == "":
+		return "Compteurs Steam : attendus à la fin du match"
+	return "Compteurs Steam : reçus à %s ✓" % Suivi.dernier_releve

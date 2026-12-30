@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Donnees := preload("res://scripts/donnees.gd")
+const Regles := preload("res://scripts/suivi/regles.gd")
 const FICHIER_PARTIE := "user://partie_en_cours.dat"
 const FICHIER_ANIMATION := "user://partie_animee.dat" # mode animateur, hors ligne
 const FICHIER_HOTE := "user://hote.cfg"
@@ -28,6 +29,7 @@ var horloge := {"cumul": 0, "depuis": -1}
 var destin := {}
 var jugement := {}
 var resultats := {}
+var tirage := 0 # change à chaque distribution : les clients remettent leur suivi à zéro
 var _index := {}
 var _dernier_tic := 0
 var _dernier_sync := 0
@@ -230,6 +232,60 @@ func changer_niveau(peer: int, n: int) -> void:
 		maj_tous()
 
 
+## La case de ce joueur dans le bandeau de SpeedRunners (0 à 3), -1 s’il ne court pas. Une case n’a qu’un occupant.
+func changer_case(peer: int, n: int) -> void:
+	var f = _fiche_peer(peer)
+	if f == null or n < -1 or n > 3 or f.get("case", -1) == n:
+		return
+	for x in joueurs.values():
+		if n >= 0 and x.get("case", -1) == n:
+			x.case = -1
+	f.case = n
+	sauver()
+	maj_tous()
+
+
+## Le client d’un joueur a vérifié ses propres quêtes. Personne d’autre ne l’apprend avant le Jugement.
+func noter_suivi(peer: int, colis: Dictionary) -> void:
+	var f = _fiche_peer(peer)
+	if f == null or phase != "jeu" and phase != "jugement" or int(colis.get("tirage", 0)) != tirage:
+		return
+	var l = colis.get("resultats")
+	if not (l is Array) or l.size() != f.quetes.size():
+		return
+	if phase == "jugement" and jugement.res[f.jeton].revele:
+		return # sceau brisé : le résultat ne bouge plus
+	var propre := []
+	for x in l:
+		if x is Dictionary and x.get("etat") in ["en_cours", "reussie", "ratee"]:
+			propre.append({"etat": x.etat, "fait": int(x.get("fait", 0)), "but": int(x.get("but", 1)), "fiable": x.get("fiable") == true})
+		else:
+			propre.append({})
+	f.suivi = {"resultats": propre}
+	sauver()
+
+
+# Ce que le jeu a établi pour la quête k : {} si elle ne se vérifie pas, ou si ce client n’a pas pu la suivre.
+func _suivi(f, k: int) -> Dictionary:
+	var s: Dictionary = f.get("suivi", {})
+	if k >= s.get("resultats", []).size() or not s.resultats[k].get("fiable", false):
+		return {}
+	return s.resultats[k]
+
+
+# La quête k est-elle tranchée par le jeu ? (entièrement vérifiable, suivie, et non contestée par l’hôte)
+func _tranchee(f, k: int) -> bool:
+	var q = _index.get(f.quetes[k].id)
+	return q != null and q.has("suivi") and not q.get("mixte", false) and not _suivi(f, k).is_empty() \
+		and not jugement.res[f.jeton].get("contestees", {}).has(k)
+
+
+func _accomplie(f, k: int) -> bool:
+	if _tranchee(f, k):
+		return _suivi(f, k).etat == "reussie"
+	return _verdict(jugement.res[f.jeton].votes[k])
+
+
 func _moi(f) -> Dictionary:
 	return {"c": f.c, "pseudo": f.pseudo}
 
@@ -240,9 +296,9 @@ func etat_public() -> Dictionary:
 	var liste := []
 	for f in _fiches():
 		liste.append({"c": f.c, "pseudo": f.pseudo, "connecte": f.connecte, "lu": f.lu, "elimine": f.elimine,
-			"hote": f.peer == 1, "niveau": f.niveau})
+			"hote": f.peer == 1, "niveau": f.niveau, "case": f.get("case", -1)})
 	return {
-		"nom": nom, "jeu": jeu, "max": _max(), "phase": phase, "options": options.duplicate(), "joueurs": liste,
+		"nom": nom, "jeu": jeu, "max": _max(), "phase": phase, "tirage": tirage, "options": options.duplicate(), "joueurs": liste,
 		"actives": _disponibles(false, 24).size() + _disponibles(true, 24).size(), "total_quetes": Donnees.quetes(jeu).size(),
 		"actif": destin.actif.duplicate(), "destin_base": destin.base, "destin_prochain": destin.prochain,
 		"pantheon": pantheon.duplicate(true), "historique": historique.slice(0, 10),
@@ -304,6 +360,7 @@ func _quetes_pour(f, pour_jugement: bool) -> Array:
 			"recit": q.get("recit", ""), "objectifs": objs, "points": q.points, "niveau": niveau,
 			"peut_changer": not pour_jugement and phase == "revelation" and restants > 0 and qj.partenaire < 0,
 			"changes_restants": restants,
+			"regle": Regles.pour(q, niveau, qj.cibles, qj.partenaire),
 		})
 	return liste
 
@@ -363,6 +420,7 @@ func distribuer() -> String:
 		f.changes = 0
 		f.rejetees = []
 		f.elimine = false
+		f.suivi = {}
 	var libres := fiches.duplicate()
 	libres.shuffle()
 	# Pactes secrets : deux joueurs partagent la même quête (1 pacte possible dès 4 joueurs, 2 dès 8).
@@ -390,6 +448,7 @@ func distribuer() -> String:
 		for i in ordre.size():
 			ordre[i].quetes.append(_nouvelle(defis[i % defis.size()], "secondaire", -1, ordre[i].niveau))
 	_choisir_cibles(fiches)
+	tirage = randi() | 1
 	phase = "revelation"
 	horloge = {"cumul": 0, "depuis": -1}
 	destin = _destin_vierge()
@@ -662,7 +721,7 @@ func _points(f) -> int:
 	var rj = jugement.res[f.jeton]
 	var total := 0
 	for k in f.quetes.size():
-		if _verdict(rj.votes[k]) and _index.has(f.quetes[k].id):
+		if _accomplie(f, k) and _index.has(f.quetes[k].id):
 			total += _index[f.quetes[k].id].points
 	total += (1 if rj.victoire else 0) + rj.bonus
 	for d in _dettes_de(f):
@@ -682,7 +741,7 @@ func _dettes_de(f) -> Array:
 		var debiteurs: Array = rg.get("debiteurs", [])
 		for k in mini(debiteurs.size(), g.quetes.size()):
 			var q = _index.get(g.quetes[k].id)
-			if q and q.get("dette", 0) > 0 and debiteurs[k] == f.c and not _verdict(rg.votes[k]):
+			if q and q.get("dette", 0) > 0 and debiteurs[k] == f.c and not _accomplie(g, k):
 				liste.append({"c": g.c, "titre": q.titre, "points": q.dette})
 	return liste
 
@@ -721,17 +780,26 @@ func etat_jugement() -> Dictionary:
 	var votes := []
 	var verdicts := []
 	var dettes := []
+	var suivis := []
 	for k in f.quetes.size():
+		var q = _index.get(f.quetes[k].id)
 		var v: Dictionary = rj.votes[k]
 		var oui := v.values().count(true)
 		votes.append({"oui": oui, "non": v.size() - oui, "detail": v.duplicate()})
-		verdicts.append(_verdict(v))
-		var q = _index.get(f.quetes[k].id)
+		# Avant que le sceau soit brisé, rien de ce que le jeu a vérifié ne doit filtrer.
+		verdicts.append(rj.revele and _accomplie(f, k))
+		var s := _suivi(f, k).duplicate() if rj.revele else {}
+		if not s.is_empty():
+			s.tranchee = _tranchee(f, k)
+			s.contestee = rj.get("contestees", {}).has(k)
+			if q and q.suivi.has("quoi"):
+				s.quoi = q.suivi.quoi
+		suivis.append(s)
 		dettes.append(q.get("dette", 0) if q else 0)
 	return {
 		"etape": "revelations", "i": jugement.i, "n": jugement.ordre.size(), "c": f.c, "pseudo": f.pseudo,
 		"revele": rj.revele, "quetes": _quetes_pour(f, true) if rj.revele else [], "votes": votes,
-		"verdicts": verdicts, "victoire": rj.victoire, "bonus": rj.bonus, "total": _points(f),
+		"verdicts": verdicts, "victoire": rj.victoire, "bonus": rj.bonus, "total": _points(f) if rj.revele else rj.bonus, "suivis": suivis,
 		"dettes": dettes, "debiteurs": rj.get("debiteurs", []).duplicate(), "impayes": _dettes_de(f),
 	}
 
@@ -746,7 +814,7 @@ func voter(peer: int, k: int, oui: bool) -> void:
 	if f == null or phase != "jugement" or jugement.etape != "revelations":
 		return
 	var rj = jugement.res[jugement.ordre[jugement.i]]
-	if not rj.revele or k < 0 or k >= rj.votes.size():
+	if not rj.revele or k < 0 or k >= rj.votes.size() or _tranchee(joueurs[jugement.ordre[jugement.i]], k):
 		return
 	rj.votes[k][str(f.c)] = oui
 	_diffuser_jugement()
@@ -769,7 +837,7 @@ func _proclamer() -> void:
 		var reussies := 0
 		for k in f.quetes.size():
 			var q = _index.get(f.quetes[k].id)
-			var ok := _verdict(rj.votes[k])
+			var ok := _accomplie(f, k)
 			reussies += int(ok)
 			quetes.append({"titre": q.titre if q else "?", "ok": ok, "points": q.points if q else 0, "type": f.quetes[k].type})
 		lignes.append({"c": f.c, "pseudo": f.pseudo, "quetes": quetes, "reussies": reussies, "victoire": rj.victoire,
@@ -806,6 +874,7 @@ func _retour_salon() -> void:
 		f.changes = 0
 		f.rejetees = []
 		f.elimine = false
+		f.suivi = {}
 	phase = "salon"
 	jugement = {}
 	resultats = {}
@@ -924,6 +993,15 @@ func action_hote(action: String, arg: Variant = null) -> void:
 		"debiteur":
 			if arg is Array and arg.size() == 2:
 				designer_debiteur(0, int(arg[0]), int(arg[1]), true)
+		"contester":
+			# Le suivi s’est trompé : l’hôte rend la quête au vote (ou revient à ce que le jeu a vu).
+			var k := int(arg)
+			if rj and rj.revele and k >= 0 and k < rj.votes.size():
+				if not rj.has("contestees"):
+					rj.contestees = {}
+				if not rj.contestees.erase(k):
+					rj.contestees[k] = true
+				_diffuser_jugement()
 		"bonus":
 			if rj:
 				rj.bonus = clampi(rj.bonus + int(arg), -9, 9)
@@ -953,7 +1031,7 @@ func sauver() -> void:
 	var fa := FileAccess.open_encrypted_with_pass(_fichier, FileAccess.WRITE, CLE)
 	if fa == null:
 		return
-	fa.store_var({"id": id, "jeu": jeu, "nom": nom, "phase": phase, "options": options, "joueurs": joueurs,
+	fa.store_var({"id": id, "tirage": tirage, "jeu": jeu, "nom": nom, "phase": phase, "options": options, "joueurs": joueurs,
 		"horloge": {"cumul": temps(), "depuis": -1}, "destin": destin, "jugement": jugement})
 	fa.close()
 
@@ -970,6 +1048,7 @@ func _charger_partie() -> void:
 	nom = d.nom
 	_definir_jeu(d.get("jeu", Donnees.JEU_DEFAUT))
 	phase = d.phase
+	tirage = d.get("tirage", 0)
 	options.merge(d.options, true)
 	_normaliser_options()
 	joueurs = d.joueurs

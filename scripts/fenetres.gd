@@ -21,7 +21,7 @@ Dans le salon, chacun indique son niveau à ce jeu : [b]Débutant[/b], [b]Confir
 {NOTES}
 
 [font_size=21][color=@or]Le Jugement[/color][/font_size]
-Quand la partie est finie, l’hôte ouvre le Jugement. Les sceaux sont brisés un par un et chaque joueur vote « Accomplie » ou « Échouée » pour chaque quête (à égalité, la quête est accomplie).
+Quand la partie est finie, l’hôte ouvre le Jugement. Les sceaux sont brisés un par un et chaque joueur vote « Accomplie » ou « Échouée » pour chaque quête (à égalité, la quête est accomplie).{SUIVI}
 Points : la valeur de chaque quête accomplie, +1 pour les vainqueurs de la partie, les bonus du destin, et +1 pour le [b]Poignard d’or[/b] (la plus belle trahison, élue par tous).{DETTE} Les points s’accumulent de partie en partie, tous jeux confondus, dans le Panthéon de la LAN.
 
 [font_size=21][color=@or]Code d’honneur[/color][/font_size]
@@ -40,6 +40,7 @@ static func regles(m) -> void:
 			noms.append(cats[c].nom.to_lower())
 	var texte := REGLES.replace("{CATEGORIES}", ", ".join(noms)).replace("{JEU}", infos.nom) \
 		.replace("{MISE_EN_PLACE}", infos.mise_en_place).replace("{NOTES}", infos.notes) \
+		.replace("{SUIVI}", " Celles que le jeu a vérifiées ne se votent pas, sauf si l’hôte conteste le résultat." if Reseau.jeu() == "speed" else "") \
 		.replace("{DETTE}", " Un joueur qui n’a pas remboursé L’Usurier perd 2 points." if Reseau.jeu() == "wc3" else "")
 	var corps := W.riche(texte, 17)
 	corps.custom_minimum_size.x = 760

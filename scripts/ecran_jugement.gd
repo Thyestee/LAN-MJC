@@ -67,6 +67,9 @@ static func _votes(j: Dictionary, k: int) -> Control:
 	var mien = vote.detail.get(str(Reseau.moi.get("c", -1)))
 	var h := W.hbox(10)
 	var ok: bool = j.verdicts[k]
+	var suivi: Dictionary = j.suivis[k] if j.get("suivis", []).size() > k else {}
+	if suivi.get("tranchee", false):
+		return _verifiee(v, k, ok, suivi)
 	var verdict := W.label(("Verdict : accomplie ✓" if ok else "Verdict : échouée ✗") if vote.oui + vote.non > 0 else "En attente des votes", "Titre", 17)
 	verdict.add_theme_color_override("font_color", (T.VERT if ok else T.ROUGE) if vote.oui + vote.non > 0 else T.TEXTE_DOUX)
 	h.add_child(verdict)
@@ -89,6 +92,12 @@ static func _votes(j: Dictionary, k: int) -> Control:
 	else:
 		h.add_child(W.label("Pour : %d · Contre : %d" % [vote.oui, vote.non], "", 15))
 	v.add_child(h)
+	if not suivi.is_empty():
+		var note := W.hbox(10)
+		note.add_child(W.label("%s : %d / %d. %s" % [suivi.get("quoi", "Relevé en jeu"), suivi.fait, suivi.but, "Résultat contesté : votez." if suivi.contestee else "Le reste se juge ici : votez."], "Doux", 14))
+		if suivi.contestee and Reseau.est_hote():
+			note.add_child(W.bouton("Garder l’avis du jeu", func(): Reseau.hote("contester", k), "", 12))
+		v.add_child(note)
 	var pour := []
 	var contre := []
 	for c in vote.detail:
@@ -97,6 +106,21 @@ static func _votes(j: Dictionary, k: int) -> Control:
 		v.add_child(W.label("Pour : %s   ·   Contre : %s" % [", ".join(pour) if pour else "—", ", ".join(contre) if contre else "—"], "Doux", 13))
 	if j.get("dettes", []).size() > k and j.dettes[k] > 0:
 		v.add_child(_debiteur(j, k))
+	return v
+
+
+# SpeedRunners : le jeu a parlé, on ne vote pas. L’hôte peut contester si le suivi s’est trompé.
+static func _verifiee(v: VBoxContainer, k: int, ok: bool, s: Dictionary) -> Control:
+	var h := W.hbox(10)
+	var l := W.label("%s  (%d / %d)" % ["Vérifiée par le jeu : accomplie ✓" if ok else "Vérifiée par le jeu : échouée ✗", s.fait, s.but], "Titre", 17)
+	l.add_theme_color_override("font_color", T.VERT if ok else T.ROUGE)
+	h.add_child(l)
+	h.add_child(W.espace(0, 0, true))
+	if Reseau.est_hote():
+		var b := W.bouton("Contester", func(): Reseau.hote("contester", k), "", 13)
+		b.tooltip_text = "Le suivi s’est trompé ? Tout le monde votera à la place."
+		h.add_child(b)
+	v.add_child(h)
 	return v
 
 
