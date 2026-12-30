@@ -2,7 +2,7 @@
 ## Ici, l'interface lit directement le serveur : c'est le principe même de ce mode.
 extends RefCounted
 
-const T := preload("res://scripts/theme_wc3.gd")
+const T := preload("res://scripts/theme_jeu.gd")
 const W := preload("res://scripts/widgets.gd")
 const Donnees := preload("res://scripts/donnees.gd")
 const Salon := preload("res://scripts/ecran_salon.gd")
@@ -21,8 +21,8 @@ static func salon(m) -> Control:
 	var gauche := W.vbox(8)
 	gauche.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var liste := _joueurs()
-	gauche.add_child(W.titre("Les joueurs  ·  %d / %d" % [liste.size(), Reseau.MAX_JOUEURS], 24))
-	var aide := W.paragraphe("Mode animateur : les joueurs n’ont pas besoin de PC. Ajoute-les ici avec leur couleur Warcraft III ; tu leur montreras leurs quêtes un par un.", "Doux", 15)
+	gauche.add_child(W.titre("Les joueurs  ·  %d / %d" % [liste.size(), Reseau.max_joueurs()], 24))
+	var aide := W.paragraphe("Mode animateur : les joueurs n’ont pas besoin de PC. Ajoute-les ici avec leur couleur et leur niveau ; tu leur montreras leurs quêtes un par un.", "Doux", 15)
 	aide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	gauche.add_child(aide)
 	gauche.add_child(W.separateur())
@@ -60,11 +60,19 @@ static func salon(m) -> Control:
 		e.text_submitted.connect(func(_t): valider.call())
 		e.focus_exited.connect(valider)
 		ligne.add_child(e)
+		var niveau: int = j.niveau
+		var bn := W.bouton(Donnees.niveau(niveau), func():
+			var f = Reseau.serveur.fiche_de(c)
+			if f:
+				Reseau.serveur.changer_niveau(f.peer, (niveau + 1) % Donnees.NIVEAUX.size()), "", 13)
+		bn.custom_minimum_size.x = 112
+		bn.tooltip_text = "Niveau de ce joueur : cliquer pour changer. Il règle la difficulté de ses quêtes, pas leurs points."
+		ligne.add_child(bn)
 		ligne.add_child(W.bouton("Retirer", func(): Reseau.hote("exclure", c), "", 13))
 		gauche.add_child(ligne)
 	var ajout := W.bouton("Ajouter un joueur", func():
 		Reseau.serveur.ajouter_virtuel("Joueur %d" % (_joueurs().size() + 1)), "BoutonPrincipal")
-	ajout.disabled = liste.size() >= Reseau.MAX_JOUEURS
+	ajout.disabled = liste.size() >= Reseau.max_joueurs()
 	var hb := W.hbox()
 	hb.alignment = BoxContainer.ALIGNMENT_CENTER
 	hb.add_child(ajout)
@@ -215,7 +223,7 @@ static func toutes_quetes(m, compact := true) -> Control:
 		var tete := W.hbox(10)
 		tete.add_child(W.pastille(c, 18))
 		if j.elimine:
-			tete.add_child(W.label("éliminé", "Doux", 14))
+			tete.add_child(W.label(Reseau.infos_jeu().sorti, "Doux", 14))
 		tete.add_child(W.espace(0, 0, true))
 		var montre := W.bouton("Montrer", func(): montrer(m, c), "", 13)
 		montre.tooltip_text = "Afficher en grand les quêtes de %s, pour lui seul" % j.pseudo
@@ -223,7 +231,7 @@ static func toutes_quetes(m, compact := true) -> Control:
 		bloc.add_child(tete)
 		for q in Reseau.serveur.quetes_de(c):
 			if compact:
-				var texte := "[color=#a8801c]%s · %s · %d pt%s[/color]  [b]%s[/b]\n" % ["Principale" if q.type == "principale" else "Secondaire",
+				var texte := "[color=@sombre]%s · %s · %d pt%s[/color]  [b]%s[/b]\n" % ["Principale" if q.type == "principale" else "Secondaire",
 					q.cat_nom, q.points, "s" if q.points > 1 else "", W.echappe(q.titre)]
 				for o in q.objectifs:
 					texte += "• " + W.bb(o) + "\n"

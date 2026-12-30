@@ -1,7 +1,7 @@
 ## Le salon : chacun choisit sa couleur et son pseudo ; l'hôte règle la partie et distribue les quêtes.
 extends RefCounted
 
-const T := preload("res://scripts/theme_wc3.gd")
+const T := preload("res://scripts/theme_jeu.gd")
 const W := preload("res://scripts/widgets.gd")
 const Donnees := preload("res://scripts/donnees.gd")
 const Fenetres := preload("res://scripts/fenetres.gd")
@@ -31,7 +31,7 @@ static func construire(m) -> Control:
 static func _joueurs(m, s: Dictionary) -> Control:
 	var v := W.vbox(8)
 	var liste: Array = s.get("joueurs", [])
-	v.add_child(W.titre("Le salon  ·  %d / %d" % [liste.size(), Reseau.MAX_JOUEURS], 24))
+	v.add_child(W.titre("Le salon  ·  %d / %d" % [liste.size(), Reseau.max_joueurs()], 24))
 	var sous := W.label("« %s »" % s.get("nom", ""), "Doux", 16)
 	sous.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sous)
@@ -50,6 +50,10 @@ static func _joueurs(m, s: Dictionary) -> Control:
 			moi.add_theme_color_override("font_color", T.OR)
 			ligne.add_child(moi)
 		ligne.add_child(W.espace(0, 0, true))
+		var niveau := W.label(Donnees.niveau(j.niveau), "Doux", 14)
+		niveau.tooltip_text = "Le niveau règle la difficulté des quêtes de ce joueur."
+		niveau.mouse_filter = Control.MOUSE_FILTER_STOP
+		ligne.add_child(niveau)
 		if Reseau.est_hote() and not j.hote:
 			var c: int = j.c
 			ligne.add_child(W.bouton("Retirer", func():
@@ -57,14 +61,14 @@ static func _joueurs(m, s: Dictionary) -> Control:
 		v.add_child(ligne)
 	if liste.size() < 2:
 		v.add_child(W.espace(0, 6))
-		v.add_child(W.paragraphe("Il faut au moins 2 joueurs, et jusqu’à 24 (le maximum de Warcraft III Reforged).", "Doux", 15))
+		v.add_child(W.paragraphe(Reseau.infos_jeu().joueurs, "Doux", 15))
 	return W.cadre(v)
 
 
 static func _banniere(s: Dictionary) -> Control:
 	var v := W.vbox(10)
 	v.add_child(W.titre("Ta bannière", 22))
-	v.add_child(W.label("Choisis la même couleur que dans Warcraft III :", "", 16))
+	v.add_child(W.label(Reseau.infos_jeu().couleur, "", 16))
 	var prises := {}
 	for j in s.get("joueurs", []):
 		prises[int(j.c)] = j.pseudo
@@ -119,6 +123,13 @@ static func _banniere(s: Dictionary) -> Control:
 	e.text_submitted.connect(func(_t): envoyer.call())
 	e.focus_exited.connect(envoyer)
 	v.add_child(e)
+	v.add_child(W.label("Ton niveau à %s :" % Reseau.infos_jeu().nom, "", 16))
+	var niveau: int = Donnees.NIVEAU_DEFAUT
+	for j in s.get("joueurs", []):
+		if j.c == mienne:
+			niveau = j.niveau
+	v.add_child(W.choix_niveau(niveau, func(n): Reseau.choisir_niveau(n)))
+	v.add_child(W.paragraphe("Les objectifs de tes quêtes seront plus simples ou plus corsés, pour autant de points. Tout le monde a ainsi sa chance.", "Doux", 14))
 	return W.cadre(v)
 
 
@@ -126,6 +137,9 @@ static func reglages(m, s: Dictionary, animateur := false) -> Control:
 	var o: Dictionary = s.get("options", {})
 	var v := W.vbox(10)
 	v.add_child(W.titre("Règles de la partie", 22))
+	var jeu := W.bouton("Jeu : %s  ·  changer" % Reseau.infos_jeu().nom, func(): m.fenetre_jeux())
+	jeu.icon = W.icone(Reseau.infos_jeu().icone, 22)
+	v.add_child(jeu)
 	for opt in [["secondaire", "Quête secondaire", "Un défi amusant en plus de la quête principale."],
 			["pactes", "Pactes secrets", "Deux joueurs peuvent recevoir la même quête, liés l’un à l’autre (dès 4 joueurs)."]]:
 		var cle: String = opt[0]
@@ -159,7 +173,7 @@ static func reglages(m, s: Dictionary, animateur := false) -> Control:
 		var ajout := W.bouton("Ouvrir un client de test de plus (%d ouverts)" % Reseau.clients_test.size(), func():
 			Reseau.ajouter_client_test()
 			m.rendre())
-		ajout.disabled = s.get("joueurs", []).size() >= Reseau.MAX_JOUEURS
+		ajout.disabled = s.get("joueurs", []).size() >= Reseau.max_joueurs()
 		v.add_child(ajout)
 	v.add_child(W.espace(0, 6))
 	var nb: int = s.get("joueurs", []).size()

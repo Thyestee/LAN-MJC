@@ -1,7 +1,7 @@
 ## Fenêtre principale : fond, en-tête « LAN MJC », écran courant, fenêtres modales et annonces.
 extends Control
 
-const T := preload("res://scripts/theme_wc3.gd")
+const T := preload("res://scripts/theme_jeu.gd")
 const W := preload("res://scripts/widgets.gd")
 const Menus := preload("res://scripts/ecrans_menu.gd")
 const Salon := preload("res://scripts/ecran_salon.gd")
@@ -9,13 +9,17 @@ const Partie := preload("res://scripts/ecran_partie.gd")
 const Jugement := preload("res://scripts/ecran_jugement.gd")
 const Fenetres := preload("res://scripts/fenetres.gd")
 const Animateur := preload("res://scripts/ecran_animateur.gd")
+const Donnees := preload("res://scripts/donnees.gd")
 
-var vue_locale := "accueil" # hors ligne : accueil, rejoindre ou connexion
+var vue_locale := "jeux" # hors ligne : jeux, accueil, rejoindre ou connexion
 var a_jour: Array[Callable] = [] # appelées à chaque image (chrono, comptes à rebours)
 var contenu: VBoxContainer
 var defilement: ScrollContainer
 var couche: Control
 var messages: VBoxContainer
+var _fond: ColorRect
+var _cadre_entete: MarginContainer
+var _jeu_affiche := ""
 var _statut: Label
 var _outils: HFlowContainer
 var _reconstruire := false
@@ -25,6 +29,8 @@ var _phase_vue := ""
 
 
 func _ready() -> void:
+	_jeu_affiche = Reseau.jeu()
+	T.choisir(_jeu_affiche)
 	theme = T.construire()
 	DisplayServer.window_set_min_size(Vector2i(1024, 640))
 	DisplayServer.window_set_title("LAN MJC — Quêtes secrètes")
@@ -78,14 +84,11 @@ func _notification(what: int) -> void:
 # ---------------------------------------------------------------- structure
 
 func _structure() -> void:
-	var fond := ColorRect.new()
-	fond.set_anchors_preset(Control.PRESET_FULL_RECT)
-	fond.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var mat := ShaderMaterial.new()
-	mat.shader = Shader.new()
-	mat.shader.code = T.SHADER_FOND
-	fond.material = mat
-	add_child(fond)
+	_fond = ColorRect.new()
+	_fond.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fond.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fond.material = T.fond(_jeu_affiche)
+	add_child(_fond)
 
 	var marge := MarginContainer.new()
 	marge.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -96,7 +99,9 @@ func _structure() -> void:
 	add_child(marge)
 	var v := W.vbox(10)
 	marge.add_child(v)
-	v.add_child(_entete())
+	_cadre_entete = MarginContainer.new()
+	_cadre_entete.add_child(_entete())
+	v.add_child(_cadre_entete)
 
 	defilement = ScrollContainer.new()
 	defilement.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -126,6 +131,39 @@ func _structure() -> void:
 	add_child(messages)
 
 
+# Le jeu a changé (choisi ici, ou par l'hôte du salon) : tout l'habillage suit.
+func _appliquer_jeu() -> void:
+	var id := Reseau.jeu()
+	if id == _jeu_affiche:
+		return
+	_jeu_affiche = id
+	T.choisir(id)
+	theme = T.construire()
+	_fond.material = T.fond(id)
+	for c in _cadre_entete.get_children():
+		_cadre_entete.remove_child(c)
+		c.queue_free()
+	_cadre_entete.add_child(_entete())
+
+
+## Hors ligne : le jeu choisi dans le menu devient celui de ce PC.
+func choisir_jeu(id: String) -> void:
+	Reseau.profil.jeu = id
+	Reseau.sauver_profil()
+	aller("accueil")
+
+
+## Au salon : l'hôte change de jeu, tous les écrans suivent.
+func fenetre_jeux() -> void:
+	var f: Control
+	var grille := W.menu_jeux(Reseau.jeu(), func(id):
+		f.queue_free()
+		Reseau.hote("jeu", id))
+	f = modale("À quoi joue-t-on ?", grille, 1000)
+	f.set_meta("menu_jeux", true)
+	bouton_modale(f, "Annuler")
+
+
 func _entete() -> Control:
 	var h := W.hbox(16)
 	var gauche := W.vbox(2)
@@ -143,14 +181,12 @@ func _entete() -> Control:
 	var logo := W.label("LAN MJC", "", 62)
 	logo.add_theme_font_override("font", T.police_titre)
 	logo.add_theme_color_override("font_color", Color.WHITE)
-	logo.add_theme_color_override("font_outline_color", Color("1e1202"))
+	logo.add_theme_color_override("font_outline_color", T.CONTOUR)
 	logo.add_theme_constant_override("outline_size", 9)
-	logo.add_theme_color_override("font_shadow_color", Color(1.0, 0.7, 0.15, 0.25))
+	logo.add_theme_color_override("font_shadow_color", Color(T.OR, 0.25))
 	logo.add_theme_constant_override("shadow_offset_y", 0)
 	logo.add_theme_constant_override("shadow_outline_size", 22)
-	var mat := ShaderMaterial.new()
-	mat.shader = Shader.new()
-	mat.shader.code = T.SHADER_LOGO
+	var mat := T.logo()
 	var taille := 62
 	var asc := T.police_titre.get_ascent(taille)
 	mat.set_shader_parameter("hauteur", taille * 0.74)
@@ -159,7 +195,7 @@ func _entete() -> Control:
 	rangee.add_child(logo)
 	rangee.add_child(_ornement(true))
 	centre.add_child(rangee)
-	var sous := W.label("Quêtes secrètes  ·  Warcraft III  ·  Alliance libre", "", 16)
+	var sous := W.label("Quêtes secrètes  ·  %s  ·  %s" % [Reseau.infos_jeu().nom, Reseau.infos_jeu().devise], "", 16)
 	sous.add_theme_font_override("font", T.police_titre)
 	sous.add_theme_color_override("font_color", T.OR_SOMBRE.lightened(0.2))
 	sous.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -197,6 +233,8 @@ func _ornement(droite: bool) -> Control:
 func _maj_entete() -> void:
 	for b in _outils.get_children():
 		b.queue_free()
+	if not Reseau.en_ligne and ecran_courant() == "accueil":
+		_outils.add_child(_outil("Changer de jeu", func(): aller("jeux")))
 	_outils.add_child(_outil("Panthéon", func(): Fenetres.pantheon(self)))
 	_outils.add_child(_outil("Règles", func(): Fenetres.regles(self)))
 	var plein := _outil("Plein écran", func():
@@ -227,13 +265,14 @@ func _maj_entete() -> void:
 
 func ecran_courant() -> String:
 	if not Reseau.en_ligne:
-		return {"rejoindre": "rejoindre", "connexion": "attente"}.get(vue_locale, "accueil")
+		return {"rejoindre": "rejoindre", "connexion": "attente", "jeux": "jeux"}.get(vue_locale, "accueil")
 	if Reseau.salon.is_empty():
 		return "attente"
 	return Reseau.salon.phase
 
 
 func rendre() -> void:
+	_appliquer_jeu()
 	var focus := get_viewport().gui_get_focus_owner()
 	var focus_nom := ""
 	var caret := 0
@@ -248,6 +287,8 @@ func rendre() -> void:
 	var nom := ecran_courant()
 	var ecran: Control
 	match nom:
+		"jeux":
+			ecran = Menus.jeux(self)
 		"rejoindre":
 			ecran = Menus.rejoindre(self)
 		"attente":

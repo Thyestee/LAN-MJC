@@ -1,7 +1,7 @@
 ## Le Jugement : les quêtes sont révélées une par une, tout le monde vote ; puis le tableau d'honneur.
 extends RefCounted
 
-const T := preload("res://scripts/theme_wc3.gd")
+const T := preload("res://scripts/theme_jeu.gd")
 const W := preload("res://scripts/widgets.gd")
 const Fenetres := preload("res://scripts/fenetres.gd")
 

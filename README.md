@@ -1,12 +1,24 @@
-# LAN MJC : quêtes secrètes pour Warcraft III
+# LAN MJC : quêtes secrètes pour vos soirées en LAN
 
-Petit logiciel de LAN qui distribue automatiquement des **missions secrètes** aux joueurs d'une partie de **Warcraft III** en **alliance libre**. On s'allie, on se trahit, on manigance… et à la fin, le Jugement révèle qui avait quelle quête.
+Petit logiciel de LAN qui distribue automatiquement des **missions secrètes** aux joueurs, en plus du jeu auquel ils jouent. On s'allie, on se trahit, on manigance… et à la fin, le Jugement révèle qui avait quelle quête.
 
+| Jeu | Quêtes | Joueurs dans le salon |
+|---|---|---|
+| Warcraft III (alliance libre) | 93 | 2 à 24 |
+| Rocket League | 46 | 2 à 16 |
+| SpeedRunners | 44 | 2 à 16 |
+| Strikers Club | 45 | 2 à 16 |
+| BAPBAP | 44 | 2 à 16 |
+| Meccha Chameleon | 45 | 2 à 16 |
+
+Si le jeu accueille moins de monde que le salon, on tourne à chaque match ou à chaque manche.
+
+- **Un menu pour choisir le jeu**, avec un habillage propre à chacun. L'hôte peut en changer depuis le salon : tous les écrans suivent.
+- **Un niveau par joueur** (Débutant, Confirmé, Expert), retenu pour chaque jeu : les objectifs s'adaptent, les points restent les mêmes.
 - **Application Windows** avec un **lanceur** qui installe le jeu et le tient à jour tout seul.
 - **Réseau local** : chaque joueur lance LAN MJC sur son PC. L'un héberge, les autres rejoignent.
 - **Secret garanti** : chacun ne voit que ses propres quêtes, **l'organisateur compris**. Personne ne sait qui a quoi avant le Jugement.
-- **De 2 à 24 joueurs**, le maximum de Warcraft III Reforged, avec les 24 couleurs du jeu.
-- **93 quêtes** simples et drôles, toutes faisables dans les premières minutes (aucune ne demande de survivre longtemps) : trahisons, alliances, chasses, manigances, pactes secrets à deux et défis amusants. Beaucoup demandent une **annonce publique** (un serment, une prime, une fausse quête, une chanson…). Chaque cible est désignée par sa couleur.
+- **Des quêtes** simples et drôles : trahisons, alliances, chasses, manigances, pactes secrets à deux et défis amusants. Beaucoup demandent une **annonce publique** (un serment, une prime, une fausse quête, une chanson…). Chaque cible est désignée par sa couleur.
 - **Coups du destin** pendant la partie, affichés en grand sur tous les écrans avec une **notification sonore** (volume réglable avec le bouton *Son*) : alliances forcées, primes, ordres secrets…
 - **Jugement** à la fin : les quêtes sont révélées une par une, tout le monde vote, puis le Poignard d'or récompense la plus belle trahison. Les points s'accumulent dans le **Panthéon de la LAN**.
 - **Mode animateur** hors ligne, sur un seul PC, où l'animateur voit toutes les quêtes.
@@ -36,10 +48,10 @@ Télécharge `LAN-MJC-<version>-windows.zip`, décompresse-le et lance `LAN-MJC.
 1. **Tous les joueurs** lancent LAN MJC, sur le même réseau local (même box, même switch).
 2. **Un joueur héberge** : il entre son pseudo et clique sur *Héberger un salon*. S'il veut seulement arbitrer, il décoche *Je joue aussi* et ne reçoit alors aucune quête.
 3. **Les autres** entrent leur pseudo et cliquent sur *Rejoindre une partie* : le salon apparaît tout seul. Sinon, tapez l'adresse affichée en haut à gauche de l'écran de l'hôte (par exemple `192.168.1.20`). Deux joueurs ne peuvent pas avoir le même pseudo dans un salon.
-4. **Chacun choisit sa couleur**, la même que dans Warcraft III. Une couleur déjà prise est barrée.
+4. **Chacun choisit sa couleur** (pour Warcraft III, la même que dans le jeu) **et son niveau**. Une couleur déjà prise est barrée.
 5. L'hôte règle la partie (quête secondaire, pactes, nombre de changements de quête par joueur, fréquence du destin) et clique sur **Distribuer les quêtes**.
 6. Chacun lit ses quêtes **sur son propre écran**, peut en changer autant de fois que l'hôte l'a réglé (de 0 à 5 changements), puis clique sur *J'ai lu*.
-7. L'hôte lance la partie, puis **lance l'horloge** au moment où la partie démarre dans Warcraft III.
+7. L'hôte lance la partie, puis **lance l'horloge** au moment où la partie commence dans le jeu.
 8. À la fin de la partie, l'hôte ouvre **le Jugement**.
 
 ## Mode animateur (hors ligne)
@@ -47,7 +59,7 @@ Télécharge `LAN-MJC-<version>-windows.zip`, décompresse-le et lance `LAN-MJC.
 Pour jouer sans que chacun ait LAN MJC, ou quand le réseau fait des siennes : un seul PC, et un animateur qui mène la partie.
 
 1. Sur l'accueil, clique sur **Animer une partie hors ligne**.
-2. Ajoute les joueurs, avec leur couleur Warcraft III et leur pseudo. La liste est gardée pour la prochaine fois.
+2. Ajoute les joueurs, avec leur couleur, leur pseudo et leur niveau. La liste est gardée pour la prochaine fois.
 3. Distribue les quêtes, puis fais **le tour de table** : clique sur chaque joueur pour afficher ses quêtes en grand, rien que pour lui. Il peut en changer autant de fois que la règle le permet.
 4. Pendant la partie, l'animateur voit **les quêtes de tous** et les ordres secrets du destin, qu'il transmet discrètement.
 5. Au Jugement, l'animateur tranche chaque quête (*Accomplie* ou *Échouée*) et décerne le Poignard d'or.
@@ -57,6 +69,16 @@ Dans ce mode, l'animateur connaît tous les secrets : choisissez quelqu'un qui n
 ## Mode test
 
 Pour essayer LAN MJC seul : sur l'accueil, clique sur **Simuler une partie** et choisis le nombre de clients de test. Chacun s'ouvre dans sa propre fenêtre, comme le PC d'un autre joueur, et rejoint ton salon tout seul. Tu peux les jouer à tour de rôle et en ouvrir d'autres depuis le salon. Ils se ferment avec le salon. Ce mode reste sur ton PC et ne déclenche pas le pare-feu.
+
+## Organiser une partie sur les jeux à manches
+
+- Une partie LAN MJC est une **série** : 4 à 6 matchs de Rocket League, 3 à 6 courses de SpeedRunners, 3 à 5 matchs de Strikers Club, une bagarre complète de BAPBAP, 4 à 8 manches de Meccha Chameleon.
+- **Mélangez les équipes** (ou les chasseurs) à chaque fois : certaines quêtes attendent que ta cible soit ton coéquipier, d'autres ton adversaire.
+- Les détails de chaque jeu sont dans le bouton *Règles*.
+
+## Le niveau
+
+Chacun règle son niveau dans le salon ; en mode animateur, l'animateur clique sur le niveau du joueur. Une même quête demande par exemple 1, 2 ou 4 arrêts. Un pacte secret se joue au niveau du moins expérimenté des deux.
 
 ## Réglages dans Warcraft III
 
@@ -70,7 +92,7 @@ Pour essayer LAN MJC seul : sur l'accueil, clique sur **Simuler une partie** et 
 | Source | Points |
 |---|---|
 | Quête accomplie (vote des joueurs, l'égalité compte comme réussie) | valeur de la quête (1 à 3) |
-| Vainqueur de la partie Warcraft III | +1 |
+| Vainqueur de la partie | +1 |
 | Bonus gagnés pendant les coups du destin | selon l'événement |
 | Poignard d'or (plus belle trahison, élue par tous) | +1 |
 | Dette impayée à L'Usurier (le prêteur désigne son débiteur au Jugement, si sa quête échoue) | −2 |
@@ -103,7 +125,13 @@ Projet [Godot 4.7](https://godotengine.org) en GDScript. L'interface est entièr
 
 - `scripts/serveur.gd` : logique de la partie, côté hôte uniquement (et mode animateur).
 - `scripts/reseau.gd` : connexion ENet, découverte des salons, messages, clients de test.
-- `scripts/donnees.gd` : quêtes, coups du destin, couleurs.
+- `scripts/donnees.gd` : catalogue des jeux (textes, nombre de joueurs), couleurs et niveaux.
+- `scripts/jeux/` : les quêtes et coups du destin de chaque jeu ; `communes.gd` sert à tous sauf Warcraft III. Dans un objectif, `<1|2|4>` donne le texte pour débutant, confirmé et expert.
+- `scripts/theme_jeu.gd` : l'habillage de chaque jeu (créé pour LAN MJC, sans image ni logo des jeux).
 - `launcher/` : le lanceur en C# (WinForms, .NET Framework 4.8), compilé par `build.ps1` avec le compilateur fourni avec Windows.
-- `tests/auto.gd` : pilote de test qui joue des parties complètes (exclu de l'export). Rôles `hote`, `clientN`, `animateur` et `test`, par exemple :
+- `tests/auto.gd` : pilote de test qui joue des parties complètes (exclu de l'export). Rôles `hote`, `clientN`, `animateur`, `test` et `vitrine` (captures de tous les jeux), option `--jeu=ID`, par exemple :
   `godot --path . -- --local --profil=hote --auto=hote --sortie=DOSSIER --joueurs=3`, puis la même commande avec `--profil=c1 --auto=client1`, etc.
+- `tests/verifier_quetes.gd` : vérifie les textes de toutes les quêtes et la distribution, sans fenêtre :
+  `godot --headless --path . --script res://tests/verifier_quetes.gd`.
+
+LAN MJC est un projet personnel, sans lien avec les éditeurs des jeux cités.

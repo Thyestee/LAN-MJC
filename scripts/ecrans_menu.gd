@@ -1,8 +1,9 @@
 ## Écrans hors ligne : accueil (héberger ou rejoindre), recherche des salons, connexion en cours.
 extends RefCounted
 
-const T := preload("res://scripts/theme_wc3.gd")
+const T := preload("res://scripts/theme_jeu.gd")
 const W := preload("res://scripts/widgets.gd")
+const Donnees := preload("res://scripts/donnees.gd")
 const Serveur := preload("res://scripts/serveur.gd")
 
 
@@ -34,9 +35,20 @@ static func _pseudo_ok(m) -> bool:
 	return true
 
 
+## Le menu des jeux : la première chose que l'on voit.
+static func jeux(m) -> Control:
+	var v := W.vbox(16)
+	v.add_child(W.titre("À quoi joue-t-on ce soir ?", 30))
+	var aide := W.paragraphe("Chaque jeu a ses quêtes secrètes, ses coups du destin et son ambiance. Si tu rejoins le salon d’un autre joueur, son jeu s’affichera tout seul.", "Doux")
+	aide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(aide)
+	v.add_child(W.menu_jeux(Reseau.jeu(), func(id): m.choisir_jeu(id)))
+	return v
+
+
 static func accueil(m) -> Control:
 	var v := W.vbox(14)
-	v.add_child(W.titre("Bienvenue, seigneur de guerre", 28))
+	v.add_child(W.titre(Reseau.infos_jeu().accueil, 28))
 	var intro := W.paragraphe("Chaque joueur lance LAN MJC sur son propre PC. L’un d’eux héberge le salon, les autres le rejoignent par le réseau local. Les quêtes secrètes sont distribuées automatiquement : chacun ne voit que la sienne, l’hôte compris.", "Doux")
 	intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(intro)
@@ -143,6 +155,9 @@ static func rejoindre(m) -> Control:
 		infos.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		infos.add_child(W.label(str(s.get("nom", "Salon")), "Titre", 20))
 		var phase := "en préparation" if s.get("phase", "") == "salon" else "partie en cours"
+		var jeu: String = str(s.get("partie", ""))
+		if Donnees.existe(jeu):
+			infos.add_child(W.label(Donnees.jeu(jeu).nom, "", 16))
 		infos.add_child(W.label("%s  ·  %d / %d joueurs  ·  %s" % [ip, int(s.get("joueurs", 0)), int(s.get("max", 24)), phase], "Doux", 15))
 		ligne.add_child(infos)
 		var adresse: String = ip
@@ -182,7 +197,7 @@ static func _connecter(m, ip: String) -> void:
 static func attente(m) -> Control:
 	var v := W.vbox(16)
 	v.add_child(W.titre("Connexion à l’hôte…", 26))
-	var l := W.paragraphe("Les messagers galopent vers le salon.", "Doux")
+	var l := W.paragraphe(Reseau.infos_jeu().attente, "Doux")
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(l)
 	var h := W.hbox()

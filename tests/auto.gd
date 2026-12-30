@@ -1,10 +1,12 @@
 ## Pilote de test (exclu de l'export) : joue une partie complète, hôte ou client, et écrit un rapport.
-## Lancement : godot --path . -- --local --profil=X --auto=hote|clientN --sortie=DOSSIER [--joueurs=N]
+## Lancement : godot --path . -- --local --profil=X --auto=hote|clientN --sortie=DOSSIER [--joueurs=N] [--jeu=ID]
+## Le rôle « vitrine » photographie le menu, puis chaque jeu à tour de rôle
 extends Node
 
 var role := ""
 var sortie := ""
 var nb_joueurs := 3
+var jeu := "wc3"
 var m: Control
 var rapport := {"role": "", "erreurs": [], "vu_salon": [], "captures": []}
 
@@ -18,6 +20,8 @@ func _ready() -> void:
 			sortie = a.substr(9)
 		elif a.begins_with("--joueurs="):
 			nb_joueurs = int(a.substr(10))
+		elif a.begins_with("--jeu="):
+			jeu = a.substr(6)
 	rapport.role = role
 	get_tree().create_timer(150.0).timeout.connect(func():
 		rapport.erreurs.append("délai dépassé")
@@ -26,6 +30,8 @@ func _ready() -> void:
 		_hote()
 	elif role == "animateur":
 		_animateur()
+	elif role == "vitrine":
+		_vitrine()
 	elif role == "test":
 		_mode_test()
 	else:
@@ -74,6 +80,7 @@ func _noter_secrets() -> void:
 
 func _client(n: int) -> void:
 	Reseau.profil.pseudo = "Joueur %d" % n
+	Reseau.profil.niveaux[jeu] = n % 3
 	await _attendre(1.5 + n * 0.4)
 	m.aller("rejoindre")
 	var trouve := await _jusqua(func(): return not Reseau.trouves.is_empty(), 10.0, "découverte du salon")
@@ -89,6 +96,9 @@ func _client(n: int) -> void:
 	await _jusqua(func(): return _phase() == "revelation" and not Reseau.mes_quetes.is_empty(), 40.0, "révélation")
 	await _attendre(0.5)
 	_noter_secrets()
+	rapport["jeu_affiche"] = m._jeu_affiche
+	rapport["jeu_suivi"] = m._jeu_affiche == jeu
+	rapport["niveau_ok"] = Reseau.mes_quetes.all(func(q): return q.niveau == n % 3 or not q.peut_changer)
 	rapport.vu_salon.append(var_to_str(Reseau.salon))
 	if n == 1:
 		await _capture("revelation")
@@ -150,6 +160,9 @@ func _client(n: int) -> void:
 func _hote() -> void:
 	Reseau.profil.pseudo = "Hôte"
 	await _attendre(0.8)
+	# Le salon s'ouvre sur un autre jeu ; l'hôte en change ensuite et tous les écrans doivent suivre.
+	m.choisir_jeu("strikers" if jeu != "strikers" else "wc3")
+	await _attendre(0.3)
 	await _capture("accueil")
 	var err: String = Reseau.heberger("Salon de test", true, false)
 	if err != "":
@@ -159,6 +172,10 @@ func _hote() -> void:
 	await _jusqua(func(): return Reseau.salon.get("joueurs", []).size() >= nb_joueurs, 30.0, "arrivée des joueurs")
 	await _attendre(2.5)
 	Reseau.hote("options", {"changement": 2})
+	Reseau.hote("jeu", jeu)
+	await _attendre(1.0)
+	rapport["niveaux"] = Reseau.salon.joueurs.map(func(j): return [j.pseudo, j.niveau])
+	rapport["niveaux_ok"] = Reseau.salon.joueurs.all(func(j): return j.hote or j.niveau == int(j.pseudo.right(1)) % 3)
 	await _attendre(0.5)
 	rapport["option_changements"] = Reseau.salon.get("options", {}).get("changement")
 	await _capture("salon")
@@ -266,8 +283,47 @@ func _fin() -> void:
 	get_tree().quit()
 
 
+func _vitrine() -> void:
+	await _attendre(0.6)
+	await _capture("0_menu")
+	for id in ["wc3", "rocket", "speed", "strikers", "bapbap", "meccha"]:
+		m.choisir_jeu(id)
+		await _attendre(0.3)
+		await _capture(id + "_1_accueil")
+		Reseau.animer(false)
+		while Reseau.salon.joueurs.size() < 5:
+			Reseau.serveur.ajouter_virtuel("Joueur %d" % (Reseau.salon.joueurs.size() + 1))
+		await _attendre(0.3)
+		await _capture(id + "_2_salon")
+		m.Fenetres.regles(m)
+		await _attendre(0.3)
+		await _capture(id + "_3_regles")
+		_fermer_modales()
+		Reseau.hote("distribuer")
+		await _attendre(0.2)
+		m.Animateur.montrer(m, Reseau.salon.joueurs[0].c)
+		await _attendre(0.3)
+		await _capture(id + "_4_quetes")
+		_fermer_modales()
+		Reseau.hote("commencer")
+		Reseau.hote("horloge")
+		Reseau.hote("destin")
+		await _attendre(0.4)
+		_fermer_modales()
+		await _attendre(0.2)
+		await _capture(id + "_5_jeu")
+		Reseau.hote("jugement")
+		Reseau.hote("reveler")
+		await _attendre(0.3)
+		await _capture(id + "_6_jugement")
+		Reseau.hote("annuler")
+		Reseau.quitter()
+	_fin()
+
+
 func _animateur() -> void:
 	await _attendre(0.8)
+	m.choisir_jeu(jeu)
 	Reseau.animer(false)
 	await _attendre(0.3)
 	for k in 5:
@@ -276,6 +332,7 @@ func _animateur() -> void:
 	var f = Reseau.serveur.fiche_de(Reseau.salon.joueurs[0].c)
 	Reseau.serveur.changer_couleur(f.peer, 7)
 	Reseau.serveur.changer_pseudo(f.peer, "Arthas")
+	Reseau.serveur.changer_niveau(f.peer, 2)
 	await _attendre(0.5)
 	rapport["salon"] = Reseau.salon.joueurs.map(func(j): return [j.c, j.pseudo])
 	await _capture("salon")
@@ -345,14 +402,15 @@ func _animateur() -> void:
 	var sv = Reseau.serveur
 	var f0 = sv.joueurs[sv.jugement.ordre[0]]
 	var f1 = sv.joueurs[sv.jugement.ordre[1]]
-	f0.quetes[0] = {"id": "usurier", "type": "principale", "cibles": [], "partenaire": -1}
+	if jeu == "wc3":
+		f0.quetes[0] = {"id": "usurier", "type": "principale", "cibles": [], "partenaire": -1}
 	var n: int = Reseau.jugement.n
 	for i in n:
 		Reseau.hote("reveler")
 		await _attendre(0.3)
 		for k in Reseau.jugement.quetes.size():
 			Reseau.serveur.verdict_animateur(k, (i + k) % 2 == 0)
-		if i == 0:
+		if i == 0 and jeu == "wc3":
 			var avant_dette: int = sv._points(f1)
 			Reseau.hote("debiteur", [0, f0.c])
 			Reseau.hote("debiteur", [0, f1.c])
@@ -382,7 +440,7 @@ func _animateur() -> void:
 	# La bande de joueurs doit revenir à la prochaine animation.
 	Reseau.animer(false)
 	await _attendre(0.3)
-	rapport["joueurs_retrouves"] = Reseau.salon.joueurs.map(func(j): return [j.c, j.pseudo])
+	rapport["joueurs_retrouves"] = Reseau.salon.joueurs.map(func(j): return [j.c, j.pseudo, j.niveau])
 	Reseau.quitter()
 	_fin()
 

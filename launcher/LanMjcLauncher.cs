@@ -35,7 +35,7 @@ namespace LanMjcLauncher
     {
         // À augmenter à chaque modification du lanceur : un lanceur installé ne se remplace
         // que par un lanceur publié de version supérieure.
-        public const string Version = "1.0.0.0";
+        public const string Version = "1.0.1.0";
 
         [DllImport("user32.dll")]
         static extern bool SetProcessDPIAware();
@@ -692,7 +692,7 @@ namespace LanMjcLauncher
                     g.DrawString("LAN MJC", title, shadow, x + 3 * scale, y + 3 * scale);
                     g.DrawString("LAN MJC", title, goldText, x, y);
                 }
-                const string tagline = "Quêtes secrètes  ·  Warcraft III  ·  Alliance libre";
+                const string tagline = "Quêtes secrètes pour vos soirées en LAN";
                 float sy = y + size.Height - 6 * scale;
                 g.DrawString(tagline, subtitle, shadow, x + 4 * scale, sy + 1 * scale);
                 g.DrawString(tagline, subtitle, light, x + 3 * scale, sy);

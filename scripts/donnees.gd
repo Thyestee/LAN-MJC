@@ -1,9 +1,14 @@
-## Données du jeu : couleurs des joueurs, quêtes, coups du destin.
-## {A} et {B} : joueurs tirés au sort ; {P} : partenaire d'un pacte ; {X}, {Y} : joueurs visés par le destin.
-## role "nuire" : la cible est menacée ; les quêtes "proteger" visent de préférence un joueur menacé.
-## duo : la même quête est donnée à deux joueurs liés par un pacte.
-## Destin : duree en minutes ; revele dévoile la catégorie de la quête de {X} ; secret = ordre privé pour {X}.
+## Le catalogue des jeux : couleurs des joueurs, niveaux, et pour chaque jeu ses quêtes, son destin et ses textes.
+## Les quêtes elles-mêmes sont dans scripts/jeux/ ; l'apparence de chaque jeu est dans theme_jeu.gd.
 extends RefCounted
+
+const Warcraft := preload("res://scripts/jeux/warcraft3.gd")
+const Rocket := preload("res://scripts/jeux/rocket_league.gd")
+const Speed := preload("res://scripts/jeux/speedrunners.gd")
+const Strikers := preload("res://scripts/jeux/strikers_club.gd")
+const Bapbap := preload("res://scripts/jeux/bapbap.gd")
+const Meccha := preload("res://scripts/jeux/meccha_chameleon.gd")
+const Communes := preload("res://scripts/jeux/communes.gd")
 
 const COULEURS = [
   { "id": 0, "nom": "Rouge", "hex": "#FF0303" },
@@ -32,867 +37,166 @@ const COULEURS = [
   { "id": 23, "nom": "Noisette", "hex": "#A46F33" },
 ]
 
-const CATEGORIES = {
-  "trahison": { "nom": "Trahison", "icone": "dague" },
-  "alliance": { "nom": "Alliance", "icone": "anneaux" },
-  "chasse": { "nom": "Chasse", "icone": "epees" },
-  "manigance": { "nom": "Manigance", "icone": "oeil" },
-  "pacte": { "nom": "Pacte secret", "icone": "goutte" },
-  "defi": { "nom": "Défi", "icone": "etoile" },
+# Le niveau est propre à chaque joueur et à chaque jeu : il règle les objectifs, jamais les points.
+const NIVEAUX = ["Débutant", "Confirmé", "Expert"]
+const NIVEAU_DEFAUT := 1
+
+const JEU_DEFAUT := "wc3"
+
+const _SERIE = """1. Chaque joueur lance LAN MJC sur son propre PC, sur le même réseau local.
+2. Un joueur héberge un salon ; les autres cliquent sur « Rejoindre une partie ». Si le salon n’apparaît pas, tapez l’adresse affichée en haut à gauche de l’écran de l’hôte.
+3. Chacun choisit sa couleur, son pseudo et son niveau.
+4. L’hôte distribue les quêtes. Chacun lit les siennes sur son écran : personne d’autre ne les voit, pas même l’hôte.
+"""
+
+## max : joueurs acceptés dans le salon ; joueurs : ce que le jeu accueille lui-même.
+const JEUX = {
+  "wc3": {
+    "nom": "Warcraft III", "devise": "Alliance libre", "icone": "epees", "max": 24,
+    "accroche": "Trahisons, alliances et coups de poignard en partie libre.",
+    "joueurs": "Il faut au moins 2 joueurs, et jusqu’à 24 (le maximum de Warcraft III Reforged).",
+    "accueil": "Bienvenue, seigneur de guerre", "attente": "Les messagers galopent vers le salon.",
+    "couleur": "Choisis la même couleur que dans Warcraft III :",
+    "horloge": "Lance l’horloge au moment où la partie démarre dans Warcraft III.",
+    "sortir": "Éliminer", "sorti": "éliminé",
+    "mise_en_place": _SERIE + """5. Prenez dans Warcraft III la même couleur que dans LAN MJC, et créez la partie en chacun pour soi, sans verrouiller les équipes, pour pouvoir changer d’alliance en jeu (menu Alliés, F11).
+6. L’hôte lance l’horloge de LAN MJC au début de la partie.""",
+    "notes": "• [i]Bâtiment principal[/i] : hôtel de ville, donjon, château, grande salle, bastion, forteresse, nécropole, salles des morts, citadelle noire, arbre de vie, des âges ou de l’éternité. Le chat général s’ouvre avec Maj+Entrée ; les ressources s’envoient depuis le menu Alliés (F11).",
+  },
+  "rocket": {
+    "nom": "Rocket League", "devise": "Sur quatre roues", "icone": "roue", "max": 16,
+    "accroche": "Du foot, des moteurs et des coéquipiers pas toujours fiables.",
+    "joueurs": "De 2 à 16 joueurs. Un match en accueille 8 : au-delà, tournez à chaque match.",
+    "accueil": "Bienvenue au garage", "attente": "Les moteurs chauffent.",
+    "couleur": "Choisis ta couleur dans LAN MJC :",
+    "horloge": "Lance l’horloge au coup d’envoi du premier match.",
+    "sortir": "Absent", "sorti": "absent",
+    "mise_en_place": _SERIE + """5. Une partie, c’est une série de 4 à 6 matchs privés. [b]Mélangez les équipes à chaque match[/b] : chacun doit jouer avec et contre tout le monde.
+6. L’hôte lance l’horloge de LAN MJC au premier coup d’envoi.""",
+    "notes": "• [i]La série[/i] : tous les matchs joués avant le Jugement. Une quête qui demande un coéquipier ou un adversaire attend le bon match.\n• [i]Percuter[/i] : toucher une voiture. [i]Démolir[/i] : la faire exploser.",
+  },
+  "speed": {
+    "nom": "SpeedRunners", "devise": "Courez, trahissez", "icone": "eclair", "max": 16,
+    "accroche": "Des courses, des objets et aucune excuse valable.",
+    "joueurs": "De 2 à 16 joueurs. Une course en accueille 4 : au-delà, tournez à chaque course.",
+    "accueil": "À vos marques", "attente": "Échauffement en cours.",
+    "couleur": "Choisis ta couleur dans LAN MJC :",
+    "horloge": "Lance l’horloge au départ de la première course.",
+    "sortir": "Absent", "sorti": "absent",
+    "mise_en_place": _SERIE + """5. Une partie, c’est une série de 3 à 6 courses. À plus de 4 joueurs, tournez pour que tout le monde se croise.
+6. L’hôte lance l’horloge de LAN MJC au premier départ.""",
+    "notes": "• [i]Manche[/i] : jusqu’à ce qu’il ne reste qu’un coureur à l’écran. [i]Course[/i] : plusieurs manches, jusqu’à la victoire finale. [i]Partie[/i] : toutes les courses jouées avant le Jugement.",
+  },
+  "strikers": {
+    "nom": "Strikers Club", "devise": "Onze d’intrigants", "icone": "ballon", "max": 16,
+    "accroche": "Du beau jeu, des petits arrangements et de grandes simulations.",
+    "joueurs": "De 2 à 16 joueurs. Si le match a moins de places, tournez à chaque match.",
+    "accueil": "Bienvenue au vestiaire", "attente": "Les équipes sont dans le tunnel.",
+    "couleur": "Choisis ta couleur dans LAN MJC :",
+    "horloge": "Lance l’horloge au coup d’envoi du premier match.",
+    "sortir": "Absent", "sorti": "absent",
+    "mise_en_place": _SERIE + """5. Une partie, c’est une série de 3 à 5 matchs. [b]Mélangez les équipes à chaque match[/b] : chacun doit jouer avec et contre tout le monde.
+6. L’hôte lance l’horloge de LAN MJC au premier coup d’envoi.""",
+    "notes": "• [i]La série[/i] : tous les matchs joués avant le Jugement. Une quête qui demande un coéquipier ou un adversaire attend le bon match.",
+  },
+  "bapbap": {
+    "nom": "BAPBAP", "devise": "Bagarre générale", "icone": "poing", "max": 16,
+    "accroche": "Des baffes, des pouvoirs absurdes et des amitiés en danger.",
+    "joueurs": "De 2 à 16 joueurs. Une bagarre en accueille 8 : au-delà, tournez à chaque manche.",
+    "accueil": "Bienvenue dans la rue", "attente": "On retrousse les manches.",
+    "couleur": "Choisis ta couleur dans LAN MJC :",
+    "horloge": "Lance l’horloge au début de la première manche.",
+    "sortir": "Absent", "sorti": "absent",
+    "mise_en_place": _SERIE + """5. Une partie, c’est une bagarre complète, ou plusieurs courtes, de préférence en chacun pour soi. En équipes, mélangez-les souvent.
+6. L’hôte lance l’horloge de LAN MJC à la première manche.""",
+    "notes": "• [i]Mettre K.-O.[/i] : porter le dernier coup. [i]Pouvoir[/i] : ce que chacun choisit entre les manches.",
+  },
+  "meccha": {
+    "nom": "Meccha Chameleon", "devise": "Vu, pas vu", "icone": "pinceau", "max": 16,
+    "accroche": "De la peinture, des cachettes et des indics un peu partout.",
+    "joueurs": "De 2 à 16 joueurs. Si la manche a moins de places, tournez à chaque manche.",
+    "accueil": "Bienvenue à l’atelier", "attente": "La peinture sèche.",
+    "couleur": "Choisis ta couleur dans LAN MJC :",
+    "horloge": "Lance l’horloge au début de la première manche.",
+    "sortir": "Absent", "sorti": "absent",
+    "mise_en_place": _SERIE + """5. Une partie, c’est 4 à 8 manches. [b]Changez de chasseurs à chaque manche[/b] : chacun doit passer des deux côtés.
+6. L’hôte lance l’horloge de LAN MJC à la première manche.""",
+    "notes": "• [i]Être trouvé[/i] : être éliminé par un chasseur. [i]Survivre[/i] : être encore caché à la fin de la manche. Une quête de chasseur attend que ce soit ton tour de chasser.",
+  },
 }
 
-const QUETES = [
+const _SOURCES = {
+  "wc3": Warcraft, "rocket": Rocket, "speed": Speed, "strikers": Strikers, "bapbap": Bapbap, "meccha": Meccha,
+}
 
-  # Toutes les quêtes se jouent dans les 10 à 15 premières minutes : aucune ne demande de survivre longtemps.
+static var _quetes := {}
+static var _destins := {}
+static var _regex_niveau: RegEx
+static var _regex_pluriel: RegEx
 
-  # ---------------------------------------------------------------- Trahison
 
-  {
-    "id": "poignard", "cat": "trahison", "points": 2, "cibles": 1, "role": "nuire",
-    "titre": "Le Poignard dans le dos",
-    "recit": "On ne frappe jamais aussi bien que ceux qui vous tournent le dos.",
-    "objectifs": [
-      "Allie-toi avec {A}.",
-      "Romps l’alliance et tue son héros ou 5 de ses unités, puis lance-lui : « Rien de personnel, {A}. »",
-    ],
-  },
-  {
-    "id": "baiser-empoisonne", "cat": "trahison", "points": 2, "cibles": 1, "role": "nuire",
-    "titre": "Le Baiser empoisonné",
-    "recit": "Un présent ouvre toutes les portes… et endort toutes les méfiances.",
-    "objectifs": [
-      "Offre 100 d’or à {A} en annonçant à voix haute : « Un gage d’amitié éternelle. »",
-      "Attaque-le dans les 3 minutes qui suivent ton cadeau.",
-    ],
-  },
-  {
-    "id": "loup-bergerie", "cat": "trahison", "points": 3, "cibles": 1, "role": "nuire",
-    "titre": "Le Loup dans la bergerie",
-    "recit": "Il t’a confié ses soldats. Quelle touchante naïveté.",
-    "objectifs": [
-      "Obtiens de {A} le contrôle partagé de ses unités (menu Alliés, F11).",
-      "Envoie 3 de ses unités à une mort certaine en criant : « Pour la bonne cause ! »",
-    ],
-  },
-  {
-    "id": "agent-double", "cat": "trahison", "points": 3, "cibles": 2, "min": 4,
-    "titre": "L’Agent double",
-    "recit": "Servir deux maîtres, c’est toucher deux soldes.",
-    "objectifs": [
-      "Sois allié en même temps avec {A} et {B}.",
-      "Pousse l’un des deux à attaquer l’autre pendant que tu es encore allié aux deux.",
-    ],
-  },
-  {
-    "id": "volte-face", "cat": "trahison", "points": 2, "min": 3,
-    "titre": "La Volte-face",
-    "recit": "Au cœur de la mêlée, change de bannière.",
-    "objectifs": [
-      "Pendant une bataille aux côtés d’un allié, romps l’alliance en plein combat et retourne tes troupes contre lui.",
-      "Crie « Surprise ! » au moment où tu frappes.",
-    ],
-  },
-  {
-    "id": "faux-serment", "cat": "trahison", "points": 2, "cibles": 1, "role": "nuire",
-    "titre": "Le Faux Serment",
-    "recit": "Jure sur ton honneur. De toute façon, tu n’en as pas.",
-    "objectifs": [
-      "Lève-toi et jure, main sur le cœur : « Jamais je ne lèverai la main sur {A} ! »",
-      "Dans les 5 minutes, détruis un de ses bâtiments, n’importe lequel.",
-    ],
-  },
-  {
-    "id": "traitre-annonce", "cat": "trahison", "points": 2, "min": 3,
-    "titre": "Le Traître annoncé",
-    "recit": "Le plus beau des mensonges, c’est la vérité que personne ne croit.",
-    "objectifs": [
-      "Annonce à voix haute : « L’un d’entre vous sera trahi par moi. »",
-      "Trouve quand même un allié, puis attaque-le.",
-    ],
-  },
-  {
-    "id": "judas", "cat": "trahison", "points": 2, "cibles": 1, "role": "nuire", "min": 3,
-    "titre": "Le Judas",
-    "recit": "Trente pièces d’argent, c’était le tarif d’avant l’inflation.",
-    "objectifs": [
-      "Deviens l’allié de {A}.",
-      "Mets aux enchères à voix haute la position de son armée : « Qui m’en donne 100 d’or ? » Un joueur doit payer.",
-    ],
-  },
-  {
-    "id": "cheval-troie", "cat": "trahison", "points": 2, "cibles": 1, "role": "nuire",
-    "titre": "Le Cheval de Troie",
-    "recit": "Un ambassadeur, quelle charmante attention. Il a même apporté sa hache.",
-    "objectifs": [
-      "Annonce à {A} que tu lui envoies un « ambassadeur de paix », et fais entrer une de tes unités dans sa base.",
-      "Une fois sur place, ton ambassadeur doit attaquer un de ses bâtiments ou de ses ouvriers.",
-    ],
-  },
-  {
-    "id": "traitre-repenti", "cat": "trahison", "points": 3,
-    "titre": "Le Traître repenti",
-    "recit": "Pardonner, c’est divin. Se faire pardonner, c’est un art.",
-    "objectifs": [
-      "Trahis un allié : romps l’alliance et attaque-le.",
-      "Puis demande-lui pardon à genoux, pour de vrai : il doit accepter de redevenir ton allié.",
-    ],
-  },
-  {
-    "id": "mutinerie", "cat": "trahison", "points": 3, "min": 4,
-    "titre": "La Mutinerie",
-    "recit": "Les grandes coalitions finissent toujours au couteau.",
-    "objectifs": [
-      "Fais partie d’une alliance d’au moins 3 joueurs.",
-      "Convaincs un autre membre de trahir avec toi un troisième : attaquez-le ensemble.",
-    ],
-  },
+static func existe(id: String) -> bool:
+	return JEUX.has(id)
 
-  # ---------------------------------------------------------------- Alliance
 
-  {
-    "id": "garde-du-corps", "cat": "alliance", "points": 2, "cibles": 1, "role": "proteger", "min": 3,
-    "titre": "Le Garde du corps",
-    "recit": "Ta lame est à son service.",
-    "objectifs": [
-      "Proclame à voix haute : « Qui touche à {A} aura affaire à moi ! »",
-      "Quand {A} se fait attaquer, envoie tes troupes combattre ses assaillants.",
-    ],
-  },
-  {
-    "id": "serment-amitie", "cat": "alliance", "points": 1, "cibles": 1, "role": "proteger",
-    "titre": "Le Serment d’amitié",
-    "recit": "Une poignée de main, un sac d’or, et c’est pour la vie. Enfin, presque.",
-    "objectifs": [
-      "Allie-toi avec {A}.",
-      "Échangez un cadeau : chacun envoie au moins 100 ressources à l’autre.",
-    ],
-  },
-  {
-    "id": "faiseur-de-rois", "cat": "alliance", "points": 2, "cibles": 1, "role": "proteger", "min": 3,
-    "titre": "Le Faiseur de rois",
-    "recit": "Peu importe qui porte la couronne, tant que c’est toi qui l’as posée.",
-    "objectifs": [
-      "Aide {A} à détruire un bâtiment ennemi : vos troupes doivent attaquer ensemble.",
-      "Proclame ensuite : « Inclinez-vous devant {A}, mon champion ! »",
-    ],
-  },
-  {
-    "id": "grande-coalition", "cat": "alliance", "points": 2, "min": 4,
-    "titre": "La Grande Coalition",
-    "recit": "Seul, on va vite. À quatre, on écrase tout.",
-    "objectifs": [
-      "Lève-toi et appelle à une coalition contre un joueur de ton choix.",
-      "Dans les 5 minutes, au moins 3 joueurs (toi compris) doivent l’attaquer en même temps.",
-    ],
-  },
-  {
-    "id": "entremetteur", "cat": "alliance", "points": 2, "cibles": 2, "min": 3,
-    "titre": "L’Entremetteur",
-    "recit": "Tu as toujours eu le don de rapprocher les cœurs. Et les armées.",
-    "objectifs": [
-      "Convaincs {A} et {B} de s’allier.",
-      "Célèbre leur union à voix haute : « Par les pouvoirs qui me sont conférés, je vous déclare alliés ! »",
-    ],
-  },
-  {
-    "id": "bon-samaritain", "cat": "alliance", "points": 1, "min": 3,
-    "titre": "Le Bon Samaritain",
-    "recit": "Tendre la main à celui qui tombe, c’est s’acheter un ami.",
-    "objectifs": [
-      "Quand un joueur perd son héros ou un bâtiment, envoie-lui 150 ressources dans la minute.",
-      "Il doit te remercier à voix haute.",
-    ],
-  },
-  {
-    "id": "mecene", "cat": "alliance", "points": 1,
-    "titre": "Le Mécène",
-    "recit": "L’or n’a pas d’odeur. La gratitude, si.",
-    "objectifs": [
-      "Envoie au total 300 ressources à d’autres joueurs.",
-      "Annonce chaque don avec emphase : « Le grand mécène offre… »",
-    ],
-  },
-  {
-    "id": "freres-armes", "cat": "alliance", "points": 1, "cibles": 1, "role": "proteger",
-    "titre": "Frères d’armes",
-    "recit": "Le sang versé ensemble scelle plus sûrement que les serments.",
-    "objectifs": [
-      "Combats aux côtés de {A} : vos deux armées attaquent la même cible (un joueur ou un camp de monstres).",
-      "Après la bataille, checkez-vous pour de vrai.",
-    ],
-  },
-  {
-    "id": "demande-mariage", "cat": "alliance", "points": 2, "cibles": 1, "role": "proteger",
-    "titre": "La Demande en mariage",
-    "recit": "L’amour, c’est partager sa vision. Et son or.",
-    "objectifs": [
-      "Mets un genou à terre, pour de vrai, et demande {A} en alliance devant tout le monde.",
-      "S’il accepte, partagez la vision. S’il refuse, il te doit 100 d’or de dédommagement, et doit les payer.",
-    ],
-  },
-  {
-    "id": "ambassadeur", "cat": "alliance", "points": 2, "min": 4,
-    "titre": "L’Ambassadeur",
-    "recit": "Tu as serré plus de mains qu’un paysan n’a coupé d’arbres.",
-    "objectifs": [
-      "Sois allié, à un moment ou un autre, avec 3 joueurs différents.",
-    ],
-  },
-  {
-    "id": "banquet", "cat": "alliance", "points": 1,
-    "titre": "Le Banquet",
-    "recit": "Rien ne vaut un bon repas pour faire tomber les armes.",
-    "objectifs": [
-      "Invite à voix haute un joueur à « dîner » : son héros doit venir dans ta base.",
-      "Offre-lui un objet ou 100 d’or, et laisse-le repartir sain et sauf.",
-    ],
-  },
+static func jeu(id: String) -> Dictionary:
+	return JEUX.get(id, JEUX[JEU_DEFAUT])
 
-  # ---------------------------------------------------------------- Chasse
 
-  {
-    "id": "vendetta", "cat": "chasse", "points": 2, "cibles": 1, "role": "nuire",
-    "titre": "La Vendetta",
-    "recit": "Tu ne te souviens plus de l’offense. Seulement de la rancune.",
-    "objectifs": [
-      "Tue 2 fois un héros de {A} (le même héros deux fois compte).",
-      "À chaque fois, annonce le score à voix haute : « {A} : 1… 2 ! »",
-    ],
-  },
-  {
-    "id": "chasseur-primes", "cat": "chasse", "points": 2, "cibles": 1, "role": "nuire", "min": 3,
-    "titre": "Le Commanditaire",
-    "recit": "Pourquoi se salir les mains quand d’autres le font pour de l’or ?",
-    "objectifs": [
-      "Annonce une prime : « 100 d’or à qui tuera le héros de {A} ! »",
-      "Un autre joueur doit tuer un héros de {A}, et tu dois lui payer la prime.",
-    ],
-  },
-  {
-    "id": "vautour", "cat": "chasse", "points": 2, "min": 3,
-    "titre": "Le Vautour",
-    "recit": "Laisse les autres se battre. Ramasse les restes.",
-    "objectifs": [
-      "Tue un héros ou détruis un bâtiment qu’un autre joueur était en train d’attaquer.",
-      "Remercie-le à voix haute pour « le travail préparatoire ».",
-    ],
-  },
-  {
-    "id": "revanche", "cat": "chasse", "points": 1,
-    "titre": "La Revanche",
-    "recit": "Le premier qui te cherche te trouve.",
-    "objectifs": [
-      "Le premier joueur qui attaque tes unités devient ta cible : pointe-le du doigt en criant « Vengeance ! »",
-      "Tue son héros ou détruis un de ses bâtiments.",
-    ],
-  },
-  {
-    "id": "regicide", "cat": "chasse", "points": 2, "min": 3,
-    "titre": "Le Régicide",
-    "recit": "Plus haute est la couronne, plus belle est la chute.",
-    "objectifs": [
-      "Demande à voix haute qui a le héros de plus haut niveau.",
-      "Tue ce héros.",
-    ],
-  },
-  {
-    "id": "duel-honneur", "cat": "chasse", "points": 2, "cibles": 1, "role": "nuire",
-    "titre": "Le Duel d’honneur",
-    "recit": "Héros contre héros, au soleil, devant témoins.",
-    "objectifs": [
-      "Défie {A} à voix haute en duel de héros, sans aucune unité.",
-      "Gagne le duel. S’il refuse, tue son héros n’importe comment, en criant « Lâche ! »",
-    ],
-  },
-  {
-    "id": "harceleur", "cat": "chasse", "points": 1, "cibles": 1, "role": "nuire",
-    "titre": "Le Harceleur",
-    "recit": "Pas de bataille rangée. Juste mille petites piqûres.",
-    "objectifs": [
-      "Tue 5 ouvriers de {A} (péons, paysans, acolytes ou feux follets).",
-    ],
-  },
-  {
-    "id": "tueur-heros", "cat": "chasse", "points": 2,
-    "titre": "Le Tueur de héros",
-    "recit": "Les héros aussi saignent. Tu vas le prouver.",
-    "objectifs": [
-      "Tue 3 héros ennemis.",
-    ],
-  },
-  {
-    "id": "trophees", "cat": "chasse", "points": 2, "min": 4,
-    "titre": "Le Chasseur de trophées",
-    "recit": "Une tête de chaque couleur, pour orner ton trône.",
-    "objectifs": [
-      "Tue un héros de 2 joueurs différents.",
-      "Au Jugement, présente ta collection comme un musée.",
-    ],
-  },
-  {
-    "id": "braconnier", "cat": "chasse", "points": 1, "cibles": 1, "role": "nuire",
-    "titre": "Le Braconnier",
-    "recit": "Il a fait tout le travail. Toi, tu prends l’expérience.",
-    "objectifs": [
-      "Pendant que {A} attaque un camp de monstres neutres, vole-lui le dernier monstre.",
-      "Dis-lui « Merci ! » à voix haute.",
-    ],
-  },
-  {
-    "id": "raid-eclair", "cat": "chasse", "points": 2, "cibles": 1, "role": "nuire",
-    "titre": "Le Raid éclair",
-    "recit": "Un coup, un seul, mais au bon endroit.",
-    "objectifs": [
-      "Préviens à voix haute : « {A}, j’arrive ! »",
-      "Dans les 3 minutes, détruis un bâtiment dans sa base.",
-    ],
-  },
+static func _source(id: String) -> Script:
+	return _SOURCES.get(id, Warcraft)
 
-  # ---------------------------------------------------------------- Manigance
 
-  {
-    "id": "bouc-emissaire", "cat": "manigance", "points": 2, "cibles": 2, "role": "nuire", "min": 3,
-    "titre": "Le Bouc émissaire",
-    "recit": "Un incendie, deux voisins, et toi qui tiens l’allumette.",
-    "objectifs": [
-      "Pousse {A} à attaquer {B}, sans jamais attaquer {B} toi-même.",
-    ],
-  },
-  {
-    "id": "marionnettiste", "cat": "manigance", "points": 2, "cibles": 1, "min": 3,
-    "titre": "Le Marionnettiste",
-    "recit": "Il croit décider. Toi, tu tires les fils.",
-    "objectifs": [
-      "Convaincs {A} de rompre une alliance avec un autre joueur.",
-      "Puis convaincs-le de s’allier avec toi.",
-    ],
-  },
-  {
-    "id": "bluffeur", "cat": "manigance", "points": 2,
-    "titre": "Le Bluffeur",
-    "recit": "Le meilleur endroit pour cacher un secret, c’est sous un faux secret.",
-    "objectifs": [
-      "Annonce à voix haute ta « quête secrète » : une fausse, inventée mais crédible.",
-      "Au Jugement, avant ton sceau, demande qui t’a cru : au moins un joueur doit lever la main.",
-    ],
-  },
-  {
-    "id": "espion", "cat": "manigance", "points": 1, "cibles": 1,
-    "titre": "L’Espion",
-    "recit": "Voir sans être vu. Savoir sans rien dire… sauf au plus offrant.",
-    "objectifs": [
-      "Obtiens la vision partagée de {A}.",
-      "Révèle à voix haute à un autre joueur où se trouve l’armée de {A}.",
-    ],
-  },
-  {
-    "id": "corrupteur", "cat": "manigance", "points": 2, "cibles": 1, "min": 3,
-    "titre": "Le Corrupteur",
-    "recit": "Tout homme a son prix. Le sien est raisonnable.",
-    "objectifs": [
-      "Paie {A} (au moins 100 d’or) pour qu’il attaque le joueur de ton choix.",
-      "Il doit attaquer dans les 3 minutes qui suivent.",
-    ],
-  },
-  {
-    "id": "rumeur", "cat": "manigance", "points": 2, "cibles": 1, "role": "nuire", "min": 3,
-    "titre": "La Rumeur",
-    "recit": "Une calomnie fait le tour d’Azeroth pendant que la vérité met ses bottes.",
-    "objectifs": [
-      "Annonce à voix haute que tu as « des preuves » que {A} prépare une trahison.",
-      "Dans les 5 minutes, un joueur doit rompre son alliance avec {A} ou l’attaquer.",
-    ],
-  },
-  {
-    "id": "colombe", "cat": "manigance", "points": 2, "min": 3,
-    "titre": "La Colombe",
-    "recit": "Tu prêches la paix. Surtout quand la guerre arrange tes ennemis.",
-    "objectifs": [
-      "Lève-toi et proclame une trêve de 2 minutes entre deux joueurs qui se battent.",
-      "Ils doivent l’accepter à voix haute et la respecter.",
-    ],
-  },
-  {
-    "id": "confesseur", "cat": "manigance", "points": 2, "min": 3,
-    "titre": "Le Confesseur",
-    "recit": "Les secrets pèsent lourd. Tu proposes de les porter.",
-    "objectifs": [
-      "Convaincs un autre joueur de te révéler sa quête principale.",
-      "Au Jugement, cite-la avant que son sceau soit brisé : si tu as raison, ta quête est accomplie.",
-    ],
-  },
-  {
-    "id": "fausse-mort", "cat": "manigance", "points": 2,
-    "titre": "La Fausse Agonie",
-    "recit": "Rien n’attendrit un cœur comme un ennemi à genoux. Rien ne le surprend comme un ennemi qui se relève.",
-    "objectifs": [
-      "Supplie à voix haute qu’on t’aide : tu serais « au bord de l’élimination ».",
-      "Reçois au moins 150 ressources, puis attaque un de tes généreux donateurs.",
-    ],
-  },
-  {
-    "id": "usurier", "cat": "manigance", "points": 2, "dette": 2,
-    "titre": "L’Usurier",
-    "recit": "Prêter, c’est donner. Avec intérêts.",
-    "objectifs": [
-      "Prête 200 d’or à un joueur, en annonçant le contrat à voix haute : il te rendra 300, sinon il perdra 2 points.",
-      "S’il te rembourse, ta quête est accomplie.",
-      "S’il ne rembourse pas, tu ne gagnes rien, mais au Jugement tu désignes ton débiteur : il perd 2 points.",
-    ],
-  },
-  {
-    "id": "parrain", "cat": "manigance", "points": 2, "min": 3,
-    "titre": "Le Parrain",
-    "recit": "Belle base. Ce serait dommage qu’il lui arrive malheur.",
-    "objectifs": [
-      "Propose ta « protection » à voix haute, contre un loyer.",
-      "Un joueur doit te payer au moins 100 d’or pour cette protection.",
-    ],
-  },
-  {
-    "id": "faux-prophete", "cat": "manigance", "points": 2, "min": 3,
-    "titre": "Le Prophète",
-    "recit": "L’avenir appartient à ceux qui le prédisent… et qui l’aident un peu.",
-    "objectifs": [
-      "Fais 3 prophéties à voix haute sur les 10 prochaines minutes (« Bleu perdra son héros ! »).",
-      "Au moins 2 doivent se réaliser.",
-    ],
-  },
-  {
-    "id": "conseiller", "cat": "manigance", "points": 1, "cibles": 1, "role": "proteger",
-    "titre": "Le Conseiller de l’ombre",
-    "recit": "Les rois passent. Les conseillers restent.",
-    "objectifs": [
-      "Donne 2 conseils stratégiques à {A}, à voix haute.",
-      "Au Jugement, {A} doit reconnaître qu’il en a suivi au moins un.",
-    ],
-  },
-  {
-    "id": "negociant", "cat": "manigance", "points": 1, "min": 3,
-    "titre": "Le Négociant",
-    "recit": "Tu ne vends rien. Tu prends juste ta commission.",
-    "objectifs": [
-      "Organise à voix haute un échange entre deux autres joueurs (or contre bois, objet contre or…).",
-      "L’échange doit avoir lieu, et l’un d’eux doit te verser 50 d’or de commission.",
-    ],
-  },
-  {
-    "id": "provocateur", "cat": "manigance", "points": 2, "min": 3,
-    "titre": "L’Agent provocateur",
-    "recit": "Ce n’est pas toi qui as commencé. Enfin, officiellement.",
-    "objectifs": [
-      "Provoque un joueur à voix haute, de façon bien théâtrale, jusqu’à ce qu’il t’attaque.",
-      "Crie alors : « Vous l’avez tous vu, il a attaqué le premier ! »",
-    ],
-  },
+## Les quêtes d'un jeu : les siennes, plus la réserve commune aux jeux à manches.
+static func quetes(id: String) -> Array:
+	if not _quetes.has(id):
+		var l: Array = _source(id).QUETES.duplicate()
+		if id != "wc3":
+			l.append_array(Communes.QUETES)
+		_quetes[id] = l
+	return _quetes[id]
 
-  # ---------------------------------------------------------------- Pactes secrets (deux joueurs, la même quête)
 
-  {
-    "id": "pacte-sang", "cat": "pacte", "points": 3, "duo": true, "min": 4,
-    "titre": "Le Pacte de sang",
-    "recit": "Deux lames, un seul serment. Personne ne doit savoir.",
-    "objectifs": [
-      "Ne vous attaquez pas, {P} et toi, et ne révélez votre pacte à personne.",
-      "Ensemble, détruisez un bâtiment principal ennemi.",
-    ],
-  },
-  {
-    "id": "jumeaux", "cat": "pacte", "points": 3, "duo": true, "min": 4,
-    "titre": "Les Faux Ennemis",
-    "recit": "Pour mieux tromper le monde, faites-lui croire que vous vous haïssez.",
-    "objectifs": [
-      "{P} et toi, jouez une dispute publique bien théâtrale à voix haute.",
-      "Puis alliez-vous soudainement et attaquez ensemble un troisième joueur.",
-    ],
-  },
-  {
-    "id": "rivaux", "cat": "pacte", "points": 2, "duo": true, "min": 4,
-    "titre": "La Course aux héros",
-    "recit": "Vous avez la même quête. Un seul la réussira.",
-    "objectifs": [
-      "{P} a la même quête que toi : le premier de vous deux qui tue un héros ennemi la réussit, l’autre échoue.",
-      "Interdit de vous attaquer entre vous.",
-    ],
-  },
-  {
-    "id": "bourse", "cat": "pacte", "points": 2, "duo": true, "min": 4,
-    "titre": "La Banque des complices",
-    "recit": "Ce qui est à toi est à lui. Et réciproquement.",
-    "objectifs": [
-      "Échangez au moins 300 ressources entre {P} et toi.",
-      "Annoncez chaque envoi à voix haute, comme un banquier : « Virement effectué ! »",
-    ],
-  },
-  {
-    "id": "complices", "cat": "pacte", "points": 3, "duo": true, "min": 4,
-    "titre": "Les Complices",
-    "recit": "Un mot de passe, un regard, et le piège se referme.",
-    "objectifs": [
-      "Convenez en secret, {P} et toi, d’un mot de code.",
-      "Criez-le ensemble à voix haute, puis attaquez le même joueur dans les 2 minutes.",
-    ],
-  },
-  {
-    "id": "secret-partage", "cat": "pacte", "points": 2, "duo": true, "min": 4,
-    "titre": "Le Secret partagé",
-    "recit": "Un secret à deux est un secret. À trois, c’est une rumeur.",
-    "objectifs": [
-      "Aidez-vous au moins une fois, {P} et toi : un cadeau de 100 ressources ou une attaque commune.",
-      "Au Jugement, avant votre sceau, chacun devine votre partenaire : personne ne doit trouver.",
-    ],
-  },
-  {
-    "id": "pacte-traitre", "cat": "pacte", "points": 3, "duo": true, "min": 4,
-    "titre": "Le Pacte des traîtres",
-    "recit": "Vous vous faites confiance. C’est bien là le problème.",
-    "objectifs": [
-      "Alliez-vous, {P} et toi, dès que possible.",
-      "Le premier de vous deux qui trahit l’autre (rompre puis attaquer) réussit seul la quête.",
-      "Si personne ne trahit, vous la réussissez tous les deux.",
-    ],
-  },
+static func destins(id: String) -> Array:
+	if not _destins.has(id):
+		var l: Array = _source(id).DESTIN.duplicate()
+		if id != "wc3":
+			l.append_array(Communes.DESTIN)
+		_destins[id] = l
+	return _destins[id]
 
-  # ---------------------------------------------------------------- Défis (quête secondaire)
 
-  {
-    "id": "heros-taverne", "cat": "defi", "points": 1,
-    "titre": "Le Héros de taverne",
-    "recit": "Les meilleurs héros se recrutent entre deux chopes.",
-    "objectifs": ["Recrute un héros de la taverne et commande-lui une tournée imaginaire à voix haute."],
-  },
-  {
-    "id": "paysan-heroique", "cat": "defi", "points": 1,
-    "titre": "Le Paysan héroïque",
-    "recit": "Il n’avait qu’une pioche. Ça a suffi.",
-    "objectifs": ["Un de tes ouvriers doit tuer une unité ennemie (pas un monstre).", "Célèbre l’exploit en lui donnant un nom."],
-  },
-  {
-    "id": "poete-funebre", "cat": "defi", "points": 1,
-    "titre": "Le Poète funèbre",
-    "recit": "Chaque héros mérite une oraison. Même les tiens.",
-    "objectifs": ["Quand un héros meurt (le tien ou un autre), déclame un poème de deux vers en son honneur."],
-  },
-  {
-    "id": "heraut", "cat": "defi", "points": 1,
-    "titre": "Le Héraut",
-    "recit": "Une attaque sans annonce, c’est une attaque sans panache.",
-    "objectifs": ["Avant 2 de tes attaques contre un joueur, annonce-les à voix haute par une phrase épique."],
-  },
-  {
-    "id": "nettoyeur", "cat": "defi", "points": 1,
-    "titre": "Le Nettoyeur",
-    "recit": "Ces monstres ne vont pas se chasser tout seuls.",
-    "objectifs": ["Nettoie 4 camps de monstres neutres."],
-  },
-  {
-    "id": "aviateur", "cat": "defi", "points": 1,
-    "titre": "L’Aviateur",
-    "recit": "Pourquoi marcher quand on peut voler ?",
-    "objectifs": ["Aie 3 unités volantes en même temps, et fais un bruit d’avion à chaque décollage."],
-  },
-  {
-    "id": "paranoiaque", "cat": "defi", "points": 1,
-    "titre": "Le Bâtisseur paranoïaque",
-    "recit": "Ce n’est pas de la peur. C’est de la prévoyance.",
-    "objectifs": ["Construis 3 tours défensives."],
-  },
-  {
-    "id": "expansionniste", "cat": "defi", "points": 1,
-    "titre": "L’Expansionniste",
-    "recit": "Une mine, c’est un village. Deux, c’est un empire.",
-    "objectifs": ["Construis un deuxième bâtiment principal sur une autre mine d’or."],
-  },
-  {
-    "id": "demolisseur", "cat": "defi", "points": 2,
-    "titre": "Le Démolisseur",
-    "recit": "Tu ne construis rien. Tu démolis tout.",
-    "objectifs": ["Détruis 3 bâtiments ennemis."],
-  },
-  {
-    "id": "champion", "cat": "defi", "points": 1,
-    "titre": "Le Champion",
-    "recit": "Un seul héros, mais quel héros.",
-    "objectifs": ["Fais monter un héros au niveau 4 et annonce chaque niveau gagné par un « Ding ! » sonore."],
-  },
-  {
-    "id": "phenix", "cat": "defi", "points": 1,
-    "titre": "Le Phénix",
-    "recit": "La mort n’est qu’un contretemps.",
-    "objectifs": ["Ressuscite un héros à ton autel et annonce son retour : « Je suis de retour ! »"],
-  },
-  {
-    "id": "collectionneur", "cat": "defi", "points": 1,
-    "titre": "Le Colporteur",
-    "recit": "Approchez, approchez ! Tout doit disparaître !",
-    "objectifs": ["Porte 3 objets sur un héros et vante-les à voix haute comme un marchand de foire."],
-  },
-  {
-    "id": "meteorologue", "cat": "defi", "points": 1,
-    "titre": "Le Crieur des heures",
-    "recit": "Oyez, oyez ! Le soleil se lève sur Azeroth !",
-    "objectifs": ["Annonce 2 levers de soleil ou tombées de la nuit, avec une formule de crieur public."],
-  },
-  {
-    "id": "squatteur", "cat": "defi", "points": 2,
-    "titre": "Le Squatteur",
-    "recit": "Ta base est jolie. Je m’installe.",
-    "objectifs": ["Construis un bâtiment dans la base d’un ennemi, à portée de vue de son bâtiment principal.", "Il doit tenir 1 minute."],
-  },
-  {
-    "id": "comedien", "cat": "defi", "points": 1,
-    "titre": "Le Comédien",
-    "recit": "« Travail, travail ! » Tu as ça dans le sang.",
-    "objectifs": ["3 fois dans la partie, réponds à quelqu’un par une réplique d’unité de Warcraft (« Prêt à servir », « Pour la Horde ! »…)."],
-  },
-  {
-    "id": "cri-de-guerre", "cat": "defi", "points": 1,
-    "titre": "Le Cri de guerre",
-    "recit": "Un bon hurlement vaut une armure.",
-    "objectifs": ["Avant 2 batailles, pousse un vrai cri de guerre que toute la salle entend."],
-  },
-  {
-    "id": "tresorier", "cat": "defi", "points": 1,
-    "titre": "L’Harpagon",
-    "recit": "Pourquoi dépenser quand on peut contempler ?",
-    "objectifs": ["Aie 1 000 d’or en réserve en même temps, montre-le à un témoin et caresse ton tas d’or en ricanant."],
-  },
-  {
-    "id": "patient", "cat": "defi", "points": 1,
-    "titre": "Le Pacifiste",
-    "recit": "Rien ne sert de courir.",
-    "objectifs": ["N’attaque aucun joueur avant la 8e minute (les monstres neutres sont permis)."],
-  },
-  {
-    "id": "eclaireur", "cat": "defi", "points": 1,
-    "titre": "L’Éclaireur",
-    "recit": "Connaître le terrain, c’est déjà gagner.",
-    "objectifs": ["Avant la 6e minute, repère 2 bases ennemies (toutes, s’il y en a moins).", "Annonce chaque base trouvée : « Terre en vue ! »"],
-  },
-  {
-    "id": "troubadour", "cat": "defi", "points": 2,
-    "titre": "Le Troubadour",
-    "recit": "Les exploits ne valent rien sans quelqu’un pour les chanter.",
-    "objectifs": ["Chante, pour de vrai, quatre vers de ton invention sur la partie en cours.", "La chanson doit citer au moins un autre joueur."],
-  },
-  {
-    "id": "mendiant", "cat": "defi", "points": 1, "min": 3,
-    "titre": "Le Mendiant",
-    "recit": "Une petite pièce pour un pauvre seigneur de guerre ?",
-    "objectifs": ["Mendie à voix haute, avec talent, et obtiens 100 ressources de dons."],
-  },
-  {
-    "id": "decorateur", "cat": "defi", "points": 1,
-    "titre": "Le Décorateur",
-    "recit": "L’art n’a pas besoin d’être utile.",
-    "objectifs": ["Construis un bâtiment à un endroit absurde (au milieu de la carte, devant une taverne…) et présente-le fièrement à voix haute."],
-  },
-  {
-    "id": "pique-nique", "cat": "defi", "points": 1,
-    "titre": "Le Pique-nique",
-    "recit": "La guerre, oui. Mais pas le ventre vide.",
-    "objectifs": ["Annonce un « pique-nique » à voix haute et arrête ton héros 30 secondes près d’une fontaine ou d’une taverne."],
-  },
-  {
-    "id": "premier-classe", "cat": "defi", "points": 1, "min": 3,
-    "titre": "Le Premier de la classe",
-    "recit": "Le premier arrivé a toujours raison.",
-    "objectifs": ["Sois le premier à crier « Niveau 3 ! » quand ton héros atteint le niveau 3 (le premier qui le crie, preuve à l’appui, réussit)."],
-  },
-  {
-    "id": "kamikaze", "cat": "defi", "points": 1,
-    "titre": "Le Kamikaze",
-    "recit": "Une belle mort vaut mieux qu’une longue vie.",
-    "objectifs": ["Lance ton héros seul dans une base ennemie : il doit y tuer au moins une unité avant de tomber.", "Crie ses dernières paroles à voix haute."],
-  },
-  {
-    "id": "cadeau", "cat": "defi", "points": 1,
-    "titre": "Le Cadeau",
-    "recit": "Un objet offert, une dette contractée.",
-    "objectifs": ["Offre un objet à un autre joueur : pose-le devant un de ses héros, qui doit le ramasser."],
-  },
-  {
-    "id": "oeil-partage", "cat": "defi", "points": 1, "min": 4,
-    "titre": "L’Œil partagé",
-    "recit": "Tu vois tout. Tu sais tout.",
-    "objectifs": ["Obtiens la vision partagée de 2 joueurs en même temps."],
-  },
-  {
-    "id": "commentateur", "cat": "defi", "points": 1, "min": 3,
-    "titre": "Le Commentateur",
-    "recit": "Et c’est un carnage, mesdames et messieurs !",
-    "objectifs": ["Commente à voix haute une bataille entre deux autres joueurs, comme un match, pendant 30 secondes."],
-  },
-  {
-    "id": "dresseur", "cat": "defi", "points": 1,
-    "titre": "Le Dresseur",
-    "recit": "Elle s’appelle Brigitte. Elle a une hache.",
-    "objectifs": ["Donne un nom à une de tes unités et présente-la à tout le monde.", "Si elle meurt, organise-lui des funérailles à voix haute ; sinon, fais-lui saluer la salle au Jugement."],
-  },
-  {
-    "id": "mauvais-perdant", "cat": "defi", "points": 1, "min": 3,
-    "titre": "Le Mauvais Perdant",
-    "recit": "Ce n’est jamais ta faute.",
-    "objectifs": ["Les 2 premières fois que tu perds une unité au combat, accuse à voix haute un joueur innocent (pas celui qui t’a attaqué)."],
-  },
-  {
-    "id": "livreur", "cat": "defi", "points": 1, "min": 4,
-    "titre": "Le Livreur",
-    "recit": "Or, bois, colis express. Livraison garantie.",
-    "objectifs": ["Propose tes services de livreur à voix haute.", "Livre 50 ressources à 2 joueurs différents qui t’en font la demande."],
-  },
-  {
-    "id": "moine", "cat": "defi", "points": 2,
-    "titre": "Le Moine silencieux",
-    "recit": "Le silence est d’or. Les autres, de plomb.",
-    "objectifs": ["Annonce ton vœu par un geste solennel, puis ne dis plus un mot à voix haute pendant 5 minutes (le chat reste permis)."],
-  },
-  {
-    "id": "imitateur", "cat": "defi", "points": 2, "min": 3,
-    "titre": "L’Imitateur",
-    "recit": "Imiter, c’est la forme la plus sincère de la moquerie.",
-    "objectifs": ["Choisis en secret un autre joueur et imite sa façon de parler pendant une minute.", "Au Jugement, la majorité doit deviner qui tu imitais."],
-  },
-  {
-    "id": "joueur-des", "cat": "defi", "points": 1,
-    "titre": "Le Joueur de dés",
-    "recit": "Le destin choisit ta race. Tu choisis ta gloire.",
-    "objectifs": ["Choisis la race « Aléatoire » dans le salon de Warcraft III.", "Annonce ta race dès qu’elle apparaît, avec un cri de joie ou de désespoir."],
-  },
-  {
-    "id": "raseur", "cat": "defi", "points": 2,
-    "titre": "Le Rasoir",
-    "recit": "Le cœur d’une base, c’est son bâtiment principal.",
-    "objectifs": ["Rase un bâtiment principal ennemi."],
-  },
-  {
-    "id": "mercenaire", "cat": "defi", "points": 1,
-    "titre": "Le Mercenaire",
-    "recit": "L’or achète des épées. Les épées achètent de l’or.",
-    "objectifs": ["Recrute 2 unités dans un camp de mercenaires et présente-les comme « mes cousins »."],
-  },
-  {
-    "id": "danseur", "cat": "defi", "points": 1,
-    "titre": "Le Danseur",
-    "recit": "Avant de frapper, on salue. Avec style.",
-    "objectifs": ["Fais danser ton héros (petits allers-retours) devant un héros ennemi juste avant de le combattre, en criant « Admire mes pas ! »"],
-  },
-  {
-    "id": "marchand", "cat": "defi", "points": 1, "min": 3,
-    "titre": "Le Marchand de tapis",
-    "recit": "Pour toi, mon ami, prix spécial.",
-    "objectifs": ["Vends un objet à un autre joueur contre de l’or, après une vraie négociation à voix haute."],
-  },
-]
+static func categories(id: String) -> Dictionary:
+	return _source(id).CATEGORIES
 
-const DESTIN = [
-  {
-    "id": "treve", "titre": "La Trêve sacrée", "duree": 3,
-    "texte": "Les dieux exigent la paix ! Pendant 3 minutes, aucune attaque contre un joueur. Les monstres neutres restent permis.",
-    "fin": "La trêve est terminée. Que la guerre reprenne !",
-  },
-  {
-    "id": "prime", "titre": "Une prime sur une tête", "duree": 5, "joueurs": 1,
-    "texte": "Une prime est offerte pour la tête de {X} ! Le premier qui tue l’un de ses héros dans les 5 minutes gagne 1 point bonus.",
-    "fin": "La prime sur la tête de {X} est retirée.",
-  },
-  {
-    "id": "rupture", "titre": "La Grande Rupture", "duree": 1,
-    "texte": "Toutes les alliances sont dissoutes ! Chacun annule immédiatement ses alliances (menu Alliés, F11). Interdit d’en reformer pendant 1 minute.",
-    "fin": "Les alliances sont de nouveau permises.",
-  },
-  {
-    "id": "confession", "titre": "La Confession",
-    "texte": "Chaque joueur doit écrire dans le chat général un indice vrai sur sa quête secrète. Un ou deux mots suffisent.",
-  },
-  {
-    "id": "impot", "titre": "L’Impôt du roi", "duree": 5, "joueurs": 1,
-    "texte": "{X} est couronné pour 5 minutes ! Chaque joueur doit lui verser 50 d’or. Ceux qui refusent sont hors-la-loi : tuer l’un de leurs héros rapporte 1 point bonus.",
-    "fin": "Le règne de {X} s’achève.",
-  },
-  {
-    "id": "duel", "titre": "Le Duel des champions", "duree": 5, "joueurs": 2,
-    "texte": "{X} et {Y} doivent s’affronter en duel dans les 5 minutes : héros contre héros, sans aucune unité. Le vainqueur gagne 1 point bonus, celui qui se dérobe en perd un.",
-    "fin": "Le temps du duel entre {X} et {Y} est écoulé.",
-  },
-  {
-    "id": "mariage", "titre": "Le Mariage forcé", "duree": 5, "joueurs": 2,
-    "texte": "Les dieux unissent {X} et {Y} : ils doivent être alliés pendant les 5 prochaines minutes. Celui qui rompt perd 1 point.",
-    "fin": "{X} et {Y} sont libres de divorcer.",
-  },
-  {
-    "id": "lune-sang", "titre": "La Lune de sang", "duree": 3,
-    "texte": "La lune saigne… Pendant 3 minutes, chaque héros tué rapporte 1 point bonus à son tueur.",
-    "fin": "La lune de sang se couche.",
-  },
-  {
-    "id": "silence", "titre": "Le Vœu de silence", "duree": 3,
-    "texte": "Plus un mot ! Pendant 3 minutes, personne ne parle, ni à voix haute ni dans le chat. Le premier qui craque perd 1 point.",
-    "fin": "Le vœu de silence est levé. Vous pouvez parler.",
-  },
-  {
-    "id": "conseil", "titre": "Le Conseil de guerre", "duree": 3,
-    "texte": "Votez à main levée pour désigner le tyran ! Pendant 3 minutes, tous les autres joueurs doivent l’attaquer.",
-    "fin": "Le conseil de guerre est dissous.",
-  },
-  {
-    "id": "epee-louer", "titre": "L’Épée à louer", "duree": 5, "joueurs": 1,
-    "texte": "{X} vend ses services ! Le premier joueur qui lui envoie 200 d’or obtient son alliance, obligatoire pendant 5 minutes.",
-    "fin": "Le contrat de {X} prend fin.",
-  },
-  {
-    "id": "ruee", "titre": "La Ruée vers l’or", "duree": 4,
-    "texte": "Le premier joueur qui bâtit un nouveau bâtiment principal sur une mine libre dans les 4 minutes gagne 1 point bonus.",
-    "fin": "La ruée vers l’or est terminée.",
-  },
-  {
-    "id": "colline", "titre": "Le Roi de la colline", "duree": 4,
-    "texte": "Dans 4 minutes, le joueur dont l’armée tient le centre de la carte gagnera 1 point bonus. En avant !",
-    "fin": "Qui tient le centre de la carte ? Celui-là gagne 1 point bonus !",
-  },
-  {
-    "id": "paris", "titre": "Les Paris sont ouverts",
-    "texte": "Chacun annonce à voix haute qui perdra le prochain héros. Les bons parieurs gagnent 1 point bonus.",
-  },
-  {
-    "id": "amnistie", "titre": "L’Amnistie", "duree": 3,
-    "texte": "Pendant 3 minutes, rompre une alliance coûte 1 point. Profitez-en pour vous faire des amis.",
-    "fin": "L’amnistie est levée. Les couteaux peuvent ressortir.",
-  },
-  {
-    "id": "comedie", "titre": "La Grande Comédie", "duree": 5,
-    "texte": "Pendant 5 minutes, chacun parle comme son héros principal. À la fin, le plus convaincant (vote) gagne 1 point bonus.",
-    "fin": "Rideau ! Votez pour le meilleur comédien.",
-  },
-  {
-    "id": "heure-traitres", "titre": "L’Heure des traîtres", "duree": 2,
-    "texte": "Pendant 2 minutes, chaque alliance rompue suivie d’une attaque contre l’ancien allié rapporte 1 point bonus au traître.",
-    "fin": "L’heure des traîtres est passée.",
-  },
-  {
-    "id": "otages", "titre": "L’Échange d’otages", "duree": 3, "joueurs": 2,
-    "texte": "{X} et {Y} doivent s’allier et se partager le contrôle de leurs unités pendant 3 minutes.",
-    "fin": "{X} et {Y} récupèrent leurs otages.",
-  },
-  {
-    "id": "masque", "titre": "Le Masque tombe", "joueurs": 1, "revele": true,
-    "texte": "Le destin lève un coin du voile : la quête principale de {X} est de type « {CAT} ».",
-  },
-  {
-    "id": "dime", "titre": "La Dîme",
-    "texte": "Désignez ensemble le joueur le plus mal en point. Chaque autre joueur doit lui envoyer 50 d’or.",
-  },
-  {
-    "id": "ordre", "titre": "Un Ordre secret", "joueurs": 1, "secret": true,
-    "texte": "{X} reçoit un ordre secret, visible sur son seul écran. Méfiez-vous de ses prochains gestes…",
-    "ordres": [
-      "Romps ton alliance la plus ancienne dans les 3 minutes. Récompense : 1 point bonus.",
-      "Envoie 150 d’or au joueur de ton choix, sans dire pourquoi. Récompense : 1 point bonus.",
-      "Attaque le joueur le plus proche de ta base dans les 3 minutes. Récompense : 1 point bonus.",
-      "Persuade un joueur de rompre l’une de ses alliances dans les 3 minutes. Récompense : 1 point bonus.",
-      "Accuse publiquement quelqu’un d’être un traître, avec conviction. Récompense : 1 point bonus.",
-      "Fais-toi offrir au moins 100 d’or par un autre joueur dans les 3 minutes. Récompense : 1 point bonus.",
-      "Propose une alliance au joueur de ton choix, puis romps-la dans les 3 minutes. Récompense : 1 point bonus.",
-    ],
-  },
-]
+
+static func niveau(n: int) -> String:
+	return NIVEAUX[clampi(n, 0, NIVEAUX.size() - 1)]
+
+
+## Applique un niveau à un texte : <a|b|c> devient a, b ou c, puis « but(s) » s'accorde avec le nombre qui précède.
+static func pour_niveau(texte: String, n: int) -> String:
+	if _regex_niveau == null:
+		_regex_niveau = RegEx.create_from_string("<([^<>|]*)\\|([^<>|]*)\\|([^<>|]*)>")
+		_regex_pluriel = RegEx.create_from_string("(\\d+)|\\((s|en)\\)")
+	var res := ""
+	var debut := 0
+	for m in _regex_niveau.search_all(texte):
+		res += texte.substr(debut, m.get_start() - debut) + m.get_string(clampi(n, 0, 2) + 1)
+		debut = m.get_end()
+	res += texte.substr(debut)
+	var accorde := ""
+	var nombre := 2
+	debut = 0
+	for m in _regex_pluriel.search_all(res):
+		if m.get_string(1) != "":
+			nombre = int(m.get_string(1))
+			continue
+		accorde += res.substr(debut, m.get_start() - debut) + (m.get_string(2) if nombre > 1 else "")
+		debut = m.get_end()
+	res = (accorde + res.substr(debut)).strip_edges().replace("..", ".") # « K.-O. » en fin de phrase
+	return "" if res == "." else res
+
+
+static func objectifs(q: Dictionary, n: int) -> Array:
+	return q.objectifs.map(func(o): return pour_niveau(o, n)).filter(func(o): return o != "")

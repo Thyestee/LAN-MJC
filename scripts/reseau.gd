@@ -4,6 +4,7 @@
 extends Node
 
 const Serveur := preload("res://scripts/serveur.gd")
+const Donnees := preload("res://scripts/donnees.gd")
 
 signal etat_change
 signal evenement(ev: Dictionary)
@@ -33,7 +34,9 @@ var resultats: Dictionary = {}
 var pantheon: Dictionary = {}
 var _horloge := {"cumul": 0, "marche": false, "recu": 0}
 
-var profil := {"pseudo": "", "couleur": 0, "jeton": ""}
+# jeu : le dernier jeu choisi ; niveaux : le niveau de ce joueur dans chaque jeu.
+var profil := {"pseudo": "", "couleur": 0, "jeton": "", "jeu": Donnees.JEU_DEFAUT, "niveaux": {}}
+var _niveau_annonce := "" # le jeu pour lequel l'hôte connaît déjà notre niveau
 var trouves: Dictionary = {} # ip -> annonce du salon
 var _udp: PacketPeerUDP = null
 var _recherche := 0.0
@@ -82,6 +85,10 @@ func _charger_profil() -> void:
 	profil.pseudo = cfg.get_value("profil", "pseudo", "")
 	profil.couleur = cfg.get_value("profil", "couleur", 0)
 	profil.jeton = cfg.get_value("profil", "jeton", "")
+	profil.jeu = cfg.get_value("profil", "jeu", Donnees.JEU_DEFAUT)
+	if not Donnees.existe(profil.jeu):
+		profil.jeu = Donnees.JEU_DEFAUT
+	profil.niveaux = cfg.get_value("profil", "niveaux", {})
 	if profil.jeton == "":
 		profil.jeton = "%08x%08x%08x" % [randi(), randi(), Time.get_ticks_usec() & 0xffffffff]
 		sauver_profil()
@@ -204,6 +211,7 @@ func fermer(raison: String) -> void:
 
 
 func _vider() -> void:
+	_niveau_annonce = ""
 	salon = {}
 	moi = {}
 	mes_quetes = []
@@ -212,6 +220,38 @@ func _vider() -> void:
 	jugement = {}
 	resultats = {}
 	_horloge = {"cumul": 0, "marche": false, "recu": 0}
+
+
+## Le jeu à afficher : celui du salon si on y est, sinon le dernier choisi sur ce PC.
+func jeu() -> String:
+	var j: String = salon.get("jeu", profil.jeu)
+	return j if Donnees.existe(j) else Donnees.JEU_DEFAUT
+
+
+func infos_jeu() -> Dictionary:
+	return Donnees.jeu(jeu())
+
+
+func max_joueurs() -> int:
+	return salon.get("max", MAX_JOUEURS)
+
+
+func mon_niveau() -> int:
+	return profil.niveaux.get(jeu(), Donnees.NIVEAU_DEFAUT)
+
+
+func choisir_niveau(n: int) -> void:
+	profil.niveaux[jeu()] = n
+	sauver_profil()
+	demander("s_niveau", [n])
+
+
+# À l'entrée au salon et quand l'hôte change de jeu, on donne à l'hôte le niveau enregistré pour ce jeu.
+func _annoncer_niveau() -> void:
+	if animateur or not moi.has("c") or salon.is_empty() or _niveau_annonce == jeu():
+		return
+	_niveau_annonce = jeu()
+	demander.call_deferred("s_niveau", [mon_niveau()])
 
 
 func est_hote() -> bool:
@@ -358,6 +398,12 @@ func s_pseudo(p: String) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
+func s_niveau(n: int) -> void:
+	if serveur:
+		serveur.changer_niveau(_expediteur(), n)
+
+
+@rpc("any_peer", "call_remote", "reliable")
 func s_lu() -> void:
 	if serveur:
 		serveur.marquer_lu(_expediteur())
@@ -394,6 +440,7 @@ func r_salon(etat: Dictionary) -> void:
 	salon = etat
 	if etat.get("pantheon") is Dictionary:
 		pantheon = etat.pantheon
+	_annoncer_niveau()
 	etat_change.emit()
 
 
@@ -404,6 +451,9 @@ func r_moi(infos: Dictionary) -> void:
 		profil.couleur = infos.c
 		profil.pseudo = infos.pseudo
 		sauver_profil()
+		_annoncer_niveau()
+	else:
+		_niveau_annonce = ""
 	etat_change.emit()
 
 

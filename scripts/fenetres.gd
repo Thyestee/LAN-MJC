@@ -1,42 +1,49 @@
 ## Fenêtres : règles, Panthéon de la LAN, grimoire des quêtes (hôte).
 extends RefCounted
 
-const T := preload("res://scripts/theme_wc3.gd")
+const T := preload("res://scripts/theme_jeu.gd")
 const W := preload("res://scripts/widgets.gd")
 const Donnees := preload("res://scripts/donnees.gd")
 
-const REGLES := """[font_size=21][color=#fcd20d]Le principe[/color][/font_size]
-Chaque joueur reçoit en secret une [b]quête principale[/b] (trahison, alliance, chasse, manigance ou pacte) et, si l’hôte l’a choisi, une [b]quête secondaire[/b] (un défi). Les parties se jouent en alliance libre : on s’allie, on se trahit, on manigance… À la fin, le Jugement révèle toutes les quêtes et attribue les points.
+const REGLES := """[font_size=21][color=@or]Le principe[/color][/font_size]
+Chaque joueur reçoit en secret une [b]quête principale[/b] ({CATEGORIES}) et, si l’hôte l’a choisi, une [b]quête secondaire[/b] (un défi). Vous jouez à {JEU} comme d’habitude… ou presque. À la fin, le Jugement révèle toutes les quêtes et attribue les points.
 
-[font_size=21][color=#fcd20d]Mise en place[/color][/font_size]
-1. Chaque joueur lance LAN MJC sur son propre PC, sur le même réseau local.
-2. Un joueur héberge un salon ; les autres cliquent sur « Rejoindre une partie ». Si le salon n’apparaît pas, tapez l’adresse affichée en haut à gauche de l’écran de l’hôte.
-3. Chacun choisit sa couleur, la même que dans Warcraft III, et son pseudo.
-4. L’hôte distribue les quêtes. Chacun lit les siennes sur son écran : personne d’autre ne les voit, pas même l’hôte.
-5. Dans Warcraft III, créez la partie en chacun pour soi, sans verrouiller les équipes, pour pouvoir changer d’alliance en jeu (menu Alliés, F11).
-6. L’hôte lance l’horloge de LAN MJC au début de la partie.
+[font_size=21][color=@or]Mise en place[/color][/font_size]
+{MISE_EN_PLACE}
 
-[font_size=21][color=#fcd20d]Pendant la partie[/color][/font_size]
+[font_size=21][color=@or]Le niveau[/color][/font_size]
+Dans le salon, chacun indique son niveau à ce jeu : [b]Débutant[/b], [b]Confirmé[/b] ou [b]Expert[/b]. Les objectifs de ses quêtes s’y adaptent, mais elles rapportent autant de points. Un pacte entre deux joueurs se joue au niveau du moins expérimenté. LAN MJC retient ton niveau pour chaque jeu.
+
+[font_size=21][color=@or]Pendant la partie[/color][/font_size]
 • Tes quêtes restent affichées : reviens sur LAN MJC (Alt+Tab) pour les relire.
 • Les coups du destin s’affichent en grand sur tous les écrans, avec une notification sonore (volume réglable avec le bouton « Son », en haut à droite). Certains visent un joueur, d’autres lui envoient un ordre secret.
 • Les points bonus gagnés pendant la partie sont comptés au Jugement.
-• [i]Bâtiment principal[/i] : hôtel de ville, donjon, château, grande salle, bastion, forteresse, nécropole, salles des morts, citadelle noire, arbre de vie, des âges ou de l’éternité. [i]En jeu[/i] : pas encore éliminé. Le chat général s’ouvre avec Maj+Entrée ; les ressources s’envoient depuis le menu Alliés (F11).
+{NOTES}
 
-[font_size=21][color=#fcd20d]Le Jugement[/color][/font_size]
+[font_size=21][color=@or]Le Jugement[/color][/font_size]
 Quand la partie est finie, l’hôte ouvre le Jugement. Les sceaux sont brisés un par un et chaque joueur vote « Accomplie » ou « Échouée » pour chaque quête (à égalité, la quête est accomplie).
-Points : la valeur de chaque quête accomplie, +1 pour les vainqueurs de la partie, les bonus du destin, et +1 pour le [b]Poignard d’or[/b] (la plus belle trahison, élue par tous). Un joueur qui n’a pas remboursé L’Usurier perd 2 points. Les points s’accumulent de partie en partie dans le Panthéon de la LAN.
+Points : la valeur de chaque quête accomplie, +1 pour les vainqueurs de la partie, les bonus du destin, et +1 pour le [b]Poignard d’or[/b] (la plus belle trahison, élue par tous).{DETTE} Les points s’accumulent de partie en partie, tous jeux confondus, dans le Panthéon de la LAN.
 
-[font_size=21][color=#fcd20d]Code d’honneur[/color][/font_size]
+[font_size=21][color=@or]Code d’honneur[/color][/font_size]
 • Mentir est permis. Montrer sa quête aussi… à tes risques et périls.
 • On ne regarde pas l’écran des autres, sauf quand une quête demande un témoin.
 • En cas de litige, l’hôte tranche.
-• Ce qui se passe dans Warcraft reste dans Warcraft."""
+• Ce qui se passe à la LAN reste à la LAN."""
 
 
 static func regles(m) -> void:
-	var corps := W.riche(REGLES, 17)
+	var infos := Reseau.infos_jeu()
+	var cats := Donnees.categories(Reseau.jeu())
+	var noms := []
+	for c in cats:
+		if c != "defi":
+			noms.append(cats[c].nom.to_lower())
+	var texte := REGLES.replace("{CATEGORIES}", ", ".join(noms)).replace("{JEU}", infos.nom) \
+		.replace("{MISE_EN_PLACE}", infos.mise_en_place).replace("{NOTES}", infos.notes) \
+		.replace("{DETTE}", " Un joueur qui n’a pas remboursé L’Usurier perd 2 points." if Reseau.jeu() == "wc3" else "")
+	var corps := W.riche(texte, 17)
 	corps.custom_minimum_size.x = 760
-	var f: Control = m.modale("Les règles", corps, 820)
+	var f: Control = m.modale("Les règles  ·  " + infos.nom, corps, 820)
 	m.bouton_modale(f, "Fermer", Callable(), "BoutonPrincipal")
 
 
@@ -85,7 +92,7 @@ static func pantheon(m) -> void:
 			var l: Array = h.get("lignes", [])
 			var premier: String = l[0].pseudo if l else "?"
 			var pts: int = l[0].total if l else 0
-			corps.add_child(W.label("%s  ·  %s  ·  vainqueur du Jugement : %s (%d pts)" % [str(h.date).replace("T", " à ").left(19), W.Orbe._format(h.duree), premier, pts], "Doux", 15))
+			corps.add_child(W.label("%s  ·  %s  ·  %s  ·  vainqueur du Jugement : %s (%d pts)" % [Donnees.jeu(h.get("jeu", Donnees.JEU_DEFAUT)).nom, str(h.date).replace("T", " à ").left(19), W.Orbe._format(h.duree), premier, pts], "Doux", 15))
 	var f: Control = m.modale("Le Panthéon de la LAN", corps, 760)
 	if Reseau.est_hote() and not entrees.is_empty():
 		m.bouton_modale(f, "Effacer le Panthéon", func():
@@ -100,11 +107,12 @@ static func grimoire(m) -> void:
 	var off: Array = Reseau.serveur.off.duplicate()
 	var corps := W.vbox(6)
 	var cases := []
-	var note := W.paragraphe("Décoche les quêtes qui ne conviennent pas à vos cartes. Au moins 8 quêtes principales et 8 défis (et au moins autant que de joueurs) doivent rester actifs : sinon on pourrait deviner les quêtes des autres.", "Doux", 15)
+	var note := W.paragraphe("Décoche les quêtes qui ne vous conviennent pas. Les objectifs sont donnés ici au niveau Confirmé. Au moins 8 quêtes principales et 8 défis (et au moins autant que de joueurs) doivent rester actifs : sinon on pourrait deviner les quêtes des autres.", "Doux", 15)
 	corps.add_child(note)
-	for cat in Donnees.CATEGORIES:
-		corps.add_child(W.label(Donnees.CATEGORIES[cat].nom, "Titre", 20))
-		for q in Donnees.QUETES:
+	var cats := Donnees.categories(Reseau.jeu())
+	for cat in cats:
+		corps.add_child(W.label(cats[cat].nom, "Titre", 20))
+		for q in Donnees.quetes(Reseau.jeu()):
 			if q.cat != cat:
 				continue
 			var ligne := W.hbox(10)
@@ -113,14 +121,14 @@ static func grimoire(m) -> void:
 			c.set_meta("id", q.id)
 			cases.append(c)
 			ligne.add_child(c)
-			var texte := "[b]%s[/b]  [color=#a8801c]%d pt%s%s[/color]\n[color=#b9b09a]%s[/color]" % [W.echappe(q.titre), q.points,
+			var texte := "[b]%s[/b]  [color=@sombre]%d pt%s%s[/color]\n[color=@doux]%s[/color]" % [W.echappe(q.titre), q.points,
 				"s" if q.points > 1 else "", " · en duo" if q.get("duo", false) else "",
-				W.echappe(" / ".join(q.objectifs).replace("{A}", "‹joueur A›").replace("{B}", "‹joueur B›").replace("{P}", "‹partenaire›"))]
+				W.echappe(" / ".join(Donnees.objectifs(q, Donnees.NIVEAU_DEFAUT)).replace("{A}", "‹joueur A›").replace("{B}", "‹joueur B›").replace("{P}", "‹partenaire›"))]
 			ligne.add_child(W.riche(texte, 15))
 			corps.add_child(ligne)
 		corps.add_child(W.espace(0, 6))
 	corps.custom_minimum_size.x = 780
-	var f: Control = m.modale("Le Grimoire des quêtes", corps, 840)
+	var f: Control = m.modale("Le Grimoire  ·  " + Reseau.infos_jeu().nom, corps, 840)
 	m.bouton_modale(f, "Annuler")
 	m.bouton_modale(f, "Tout activer", func(): Reseau.hote("grimoire", []))
 	m.bouton_modale(f, "Valider", func():

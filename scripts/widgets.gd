@@ -1,7 +1,7 @@
 ## Petits éléments d'interface réutilisés partout : textes, boutons, pastilles de joueur, cartes de quête.
 extends RefCounted
 
-const T := preload("res://scripts/theme_wc3.gd")
+const T := preload("res://scripts/theme_jeu.gd")
 const Donnees := preload("res://scripts/donnees.gd")
 
 const TEINTES := {
@@ -20,13 +20,20 @@ const ICONES := {
 	"crane": "<path d='M12 2.5a8.5 8.5 0 00-8.5 8.5c0 3 1.5 5.2 3.5 6.3V21h10v-3.7c2-1.1 3.5-3.3 3.5-6.3A8.5 8.5 0 0012 2.5z'/><circle cx='8.6' cy='11.6' r='2.2' fill='#000'/><circle cx='15.4' cy='11.6' r='2.2' fill='#000'/>",
 	"sablier": "<path d='M5.5 2h13v2.2c0 4-4.3 5.8-4.3 7.8s4.3 3.8 4.3 7.8V22h-13v-2.2c0-4 4.3-5.8 4.3-7.8S5.5 8.2 5.5 4.2z'/>",
 	"sceau": "<circle cx='12' cy='12' r='9.5'/><path d='M12 5.5l1.9 4.1 4.4.4-3.3 3 1 4.4L12 15.1l-4 2.3 1-4.4-3.3-3 4.4-.4z' fill='#000' fill-opacity='.35'/>",
+	"roue": "<circle cx='12' cy='12' r='8.4' fill='none' stroke='COUL' stroke-width='4'/><circle cx='12' cy='12' r='2.4'/><path d='M12 5v14M5 12h14M7 7l10 10M17 7L7 17' stroke='COUL' stroke-width='1.3'/>",
+	"eclair": "<path d='M14.5 1.5L4.5 13.6h5.8L8 22.5 19.5 9.4h-6.4z'/>",
+	"ballon": "<circle cx='12' cy='12' r='9' fill='none' stroke='COUL' stroke-width='2'/><path d='M12 7.8l4 2.9-1.5 4.7h-5L8 10.7z'/><path d='M12 3v5M20.4 9.6L16 10.8M17.2 19.4l-2.7-4M6.8 19.4l2.7-4M3.6 9.6L8 10.8' stroke='COUL' stroke-width='1.6'/>",
+	"poing": "<rect x='4' y='6' width='4' height='8' rx='1.8'/><rect x='8.4' y='4.6' width='4' height='9' rx='1.8'/><rect x='12.8' y='5' width='4' height='9' rx='1.8'/><rect x='17.2' y='6.6' width='3.6' height='7.6' rx='1.7'/><path d='M4 14.6h16.8c0 4-2.6 6.9-7 6.9H11c-4.200 0-7-2.700-7-6.900z'/>",
+	"pinceau": "<path d='M20.800 2.200c1.100.8.8 2-.2 3.400l-6.900 8.500-3.300-2.900 7.600-8c1-1 2-1.600 2.800-1z'/><path d='M9.200 12.500l3.300 2.900c.4 4-3 6.600-9.500 5.900 2.300-1 2-2.700 2.400-4.700.4-2.200 1.700-3.700 3.800-4.100z'/>",
 	"coche": "<path d='M3.5 12.5l5.2 5.2L20.5 6' fill='none' stroke='COUL' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/>",
 }
 
 static var _cache := {}
 
 
-static func icone(nom: String, taille := 32, couleur := "#fcd20d") -> Texture2D:
+static func icone(nom: String, taille := 32, couleur := "") -> Texture2D:
+	if couleur == "":
+		couleur = "#" + T.OR.to_html(false)
 	var cle := "%s/%d/%s" % [nom, taille, couleur]
 	if _cache.has(cle):
 		return _cache[cle]
@@ -64,7 +71,7 @@ static func bb_joueur(c: int) -> String:
 	var p := pseudo_de(c)
 	var s := "[color=%s]■[/color] [b]%s[/b]" % [couleur(c).to_html(false), nom_couleur(c)]
 	if p != "":
-		s += " [color=#b9b09a](%s)[/color]" % echappe(p)
+		s += " [color=@doux](%s)[/color]" % echappe(p)
 	return s
 
 
@@ -166,8 +173,15 @@ static func riche(bbcode: String, taille := 17) -> RichTextLabel:
 	if taille != 17:
 		for k in ["normal_font_size", "bold_font_size", "italics_font_size"]:
 			r.add_theme_font_size_override(k, taille)
-	r.text = bbcode
+	r.text = teinter(bbcode)
 	return r
+
+
+## Les textes désignent les couleurs du jeu en cours par @or, @sombre et @doux.
+static func teinter(bbcode: String) -> String:
+	return bbcode.replace("[color=@or]", "[color=#%s]" % T.OR.to_html(false)) \
+		.replace("[color=@sombre]", "[color=#%s]" % T.OR_SOMBRE.to_html(false)) \
+		.replace("[color=@doux]", "[color=#%s]" % T.TEXTE_DOUX.to_html(false))
 
 
 static func bouton(texte: String, action: Callable, variante := "", taille := 0) -> Button:
@@ -235,7 +249,7 @@ static func cadre_icone(nom: String, teinte: Color, taille := 52) -> PanelContai
 	return p
 
 
-## Carte d'une quête, façon journal de quêtes de Warcraft III.
+## Carte d'une quête, façon journal de quêtes.
 static func carte_quete(q: Dictionary, pied: Control = null) -> PanelContainer:
 	var v := vbox(8)
 	var tete := hbox(14)
@@ -243,7 +257,10 @@ static func carte_quete(q: Dictionary, pied: Control = null) -> PanelContainer:
 	var titres := vbox(0)
 	titres.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var type := "Quête secondaire" if q.get("type", "") == "secondaire" else "Quête principale"
-	var sous := label("%s · %s" % [type, q.get("cat_nom", "")], "", 14)
+	var infos := "%s · %s" % [type, q.get("cat_nom", "")]
+	if q.has("niveau"):
+		infos += " · " + Donnees.niveau(q.niveau)
+	var sous := label(infos, "", 14)
 	sous.add_theme_color_override("font_color", T.OR_SOMBRE.lightened(0.15))
 	titres.add_child(sous)
 	var t := label(q.get("titre", ""), "Titre", 22)
@@ -262,9 +279,9 @@ static func carte_quete(q: Dictionary, pied: Control = null) -> PanelContainer:
 	tete.add_child(pts)
 	v.add_child(tete)
 	if q.get("recit", "") != "":
-		v.add_child(riche("[i][color=#b9b09a]« %s »[/color][/i]" % echappe(_typo(q.recit)), 16))
+		v.add_child(riche("[i][color=@doux]« %s »[/color][/i]" % echappe(_typo(q.recit)), 16))
 	for o in q.get("objectifs", []):
-		v.add_child(riche("[color=#fcd20d]◆[/color]  " + bb(o)))
+		v.add_child(riche("[color=@or]◆[/color]  " + bb(o)))
 	if pied:
 		v.add_child(pied)
 	return cadre(v, "Carte")
@@ -286,12 +303,12 @@ class Orbe extends Control:
 		draw_circle(centre, r + 3.0, T.METAL[2])
 		draw_arc(centre, r + 2.0, PI * 0.75, PI * 1.75, 48, T.METAL[0], 2.0, true)
 		var angle := float(temps_ms % 480000) / 480000.0 * TAU - PI / 2.0
-		_demi(centre, r, angle, Color("e8b84a"))
-		_demi(centre, r, angle + PI, Color("16224a"))
+		_demi(centre, r, angle, T.OR if T.STYLE != "pierre" else Color("e8b84a"))
+		_demi(centre, r, angle + PI, T.NUIT)
 		draw_circle(centre + Vector2(cos(angle + PI / 2.0), sin(angle + PI / 2.0)) * r * 0.86, r * 0.1, Color("fff1a6"))
 		draw_circle(centre + Vector2(cos(angle - PI / 2.0), sin(angle - PI / 2.0)) * r * 0.86, r * 0.08, Color("c9d6ff"))
 		draw_circle(centre, r * 0.72, Color(0, 0, 0))
-		draw_circle(centre, r * 0.69, Color("070a12"))
+		draw_circle(centre, r * 0.69, Color("070a12") if T.STYLE == "pierre" else T.CONTOUR)
 		draw_arc(centre, r * 0.7, 0, TAU, 64, T.METAL[1], 2.0, true)
 		var police := T.police_titre
 		var texte := _format(temps_ms)
@@ -312,3 +329,94 @@ class Orbe extends Control:
 		if s >= 3600:
 			return "%d:%02d:%02d" % [s / 3600, (s / 60) % 60, s % 60]
 		return "%02d:%02d" % [s / 60, s % 60]
+
+
+# ---------------------------------------------------------------- jeux et niveaux
+
+## Une grande carte cliquable aux couleurs d'un jeu.
+static func carte_jeu(id: String, choisi: bool, action: Callable) -> Button:
+	var infos := Donnees.jeu(id)
+	var a: Dictionary = T.APPARENCES[id]
+	var b := Button.new()
+	b.name = "jeu_" + id
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(300, 236)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.clip_contents = true
+	b.tooltip_text = infos.joueurs
+	for e in ["normal", "pressed", "focus"]:
+		b.add_theme_stylebox_override(e, StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+	var fond := ColorRect.new()
+	fond.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fond.material = T.fond(id)
+	fond.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(fond)
+	var bord := Panel.new()
+	bord.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bord.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s := StyleBoxFlat.new()
+	s.draw_center = false
+	s.border_color = a["or"] if choisi else a.metal[2]
+	s.set_border_width_all(4 if choisi else 2)
+	bord.add_theme_stylebox_override("panel", s)
+	b.add_child(bord)
+	b.mouse_entered.connect(func():
+		s.border_color = a.clair
+		s.set_border_width_all(4))
+	b.mouse_exited.connect(func():
+		s.border_color = a["or"] if choisi else a.metal[2]
+		s.set_border_width_all(4 if choisi else 2))
+	var marge := MarginContainer.new()
+	marge.set_anchors_preset(Control.PRESET_FULL_RECT)
+	marge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for cote in ["left", "right", "top", "bottom"]:
+		marge.add_theme_constant_override("margin_" + cote, 16)
+	b.add_child(marge)
+	var v := vbox(6)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	marge.add_child(v)
+	var tr := TextureRect.new()
+	tr.texture = icone(infos.icone, 64, "#" + a["or"].to_html(false))
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	v.add_child(tr)
+	var nom := titre(infos.nom, 27)
+	nom.add_theme_font_override("font", T.police_du_jeu(id))
+	nom.add_theme_color_override("font_color", a["or"])
+	nom.add_theme_color_override("font_outline_color", a.contour)
+	nom.add_theme_constant_override("outline_size", 8)
+	v.add_child(nom)
+	var accroche := paragraphe(infos.accroche, "", 15)
+	accroche.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	accroche.add_theme_color_override("font_color", a.texte)
+	accroche.add_theme_color_override("font_outline_color", a.contour)
+	accroche.add_theme_constant_override("outline_size", 5)
+	v.add_child(accroche)
+	for x in v.get_children():
+		x.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.pressed.connect(func(): action.call(id))
+	return b
+
+
+static func menu_jeux(actuel: String, action: Callable) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = 3
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g.add_theme_constant_override("h_separation", 16)
+	g.add_theme_constant_override("v_separation", 16)
+	for id in Donnees.JEUX:
+		g.add_child(carte_jeu(id, id == actuel, action))
+	return g
+
+
+## Débutant, Confirmé, Expert.
+static func choix_niveau(actuel: int, action: Callable) -> Control:
+	var h := hbox(6)
+	for n in Donnees.NIVEAUX.size():
+		var niveau := n
+		var b := bouton(Donnees.NIVEAUX[n], func(): action.call(niveau), "BoutonChoisi" if n == actuel else "", 14)
+		b.name = "niveau_%d" % n
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(b)
+	return h

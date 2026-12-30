@@ -16,6 +16,7 @@ var _fichier := FICHIER_PARTIE
 var _prochain_virtuel := 1000
 var id := ""
 var nom := ""
+var jeu := Donnees.JEU_DEFAUT # le jeu auquel on joue : voir Donnees.JEUX
 var phase := "salon" # salon, revelation, jeu, jugement, resultats
 const MAX_CHANGEMENTS := 5
 var options := {"secondaire": true, "pactes": true, "changement": 1, "destin": "normal"}
@@ -38,8 +39,7 @@ func _init(reseau: Node, nom_salon: String, reprendre: bool, animation := false)
 	_fichier = _chemin(animation)
 	nom = nom_salon
 	id = "%08x" % randi()
-	for q in Donnees.QUETES:
-		_index[q.id] = q
+	_definir_jeu(r.profil.jeu)
 	destin = _destin_vierge()
 	_charger_hote()
 	if reprendre:
@@ -52,6 +52,18 @@ func _init(reseau: Node, nom_salon: String, reprendre: bool, animation := false)
 			var peer := _prochain_virtuel
 			_prochain_virtuel += 1
 			rejoindre(peer, "v%d" % peer, j.pseudo, j.c, r.VERSION)
+			changer_niveau(peer, j.get("niveau", Donnees.NIVEAU_DEFAUT))
+
+
+func _definir_jeu(id_jeu: String) -> void:
+	jeu = id_jeu if Donnees.existe(id_jeu) else Donnees.JEU_DEFAUT
+	_index = {}
+	for q in Donnees.quetes(jeu):
+		_index[q.id] = q
+
+
+func _max() -> int:
+	return mini(r.MAX_JOUEURS, Donnees.jeu(jeu).max)
 
 
 static func _chemin(animation: bool) -> String:
@@ -68,7 +80,7 @@ static func oublier_partie(animation := false) -> void:
 
 
 func annonce() -> Dictionary:
-	return {"jeu": "lan-mjc", "id": id, "nom": nom, "joueurs": joueurs.size(), "max": r.MAX_JOUEURS, "phase": phase, "version": r.VERSION}
+	return {"jeu": "lan-mjc", "id": id, "nom": nom, "partie": jeu, "joueurs": joueurs.size(), "max": _max(), "phase": phase, "version": r.VERSION}
 
 
 # ---------------------------------------------------------------- joueurs
@@ -151,8 +163,8 @@ func rejoindre(peer: int, jeton: String, pseudo: String, c: int, version: String
 		if phase != "salon":
 			r.refuser(peer, "Une partie est déjà en cours dans ce salon. Attends la prochaine !")
 			return
-		if joueurs.size() >= r.MAX_JOUEURS:
-			r.refuser(peer, "Le salon est complet (%d joueurs)." % r.MAX_JOUEURS)
+		if joueurs.size() >= _max():
+			r.refuser(peer, "Le salon est complet (%d joueurs)." % _max())
 			return
 		var pris := _pseudo_pris(pseudo, jeton)
 		if pris != "":
@@ -162,7 +174,7 @@ func rejoindre(peer: int, jeton: String, pseudo: String, c: int, version: String
 			else:
 				r.refuser(peer, pris)
 			return
-		f = {"jeton": jeton, "peer": peer, "c": -1, "pseudo": "", "connecte": true, "lu": false,
+		f = {"jeton": jeton, "peer": peer, "c": -1, "pseudo": "", "connecte": true, "lu": false, "niveau": Donnees.NIVEAU_DEFAUT,
 			"changes": 0, "rejetees": [], "elimine": false, "quetes": [], "ordres": []}
 		joueurs[jeton] = f
 		f.c = c if _libre(c, jeton) else _premiere_libre()
@@ -210,6 +222,14 @@ func changer_pseudo(peer: int, p: String) -> void:
 		r.envoyer(peer, "r_moi", [_moi(f)])
 
 
+# Le niveau ne change que les objectifs des quêtes à venir : il se règle avant la distribution.
+func changer_niveau(peer: int, n: int) -> void:
+	var f = _fiche_peer(peer)
+	if f and phase == "salon" and n >= 0 and n < Donnees.NIVEAUX.size() and f.niveau != n:
+		f.niveau = n
+		maj_tous()
+
+
 func _moi(f) -> Dictionary:
 	return {"c": f.c, "pseudo": f.pseudo}
 
@@ -219,10 +239,11 @@ func _moi(f) -> Dictionary:
 func etat_public() -> Dictionary:
 	var liste := []
 	for f in _fiches():
-		liste.append({"c": f.c, "pseudo": f.pseudo, "connecte": f.connecte, "lu": f.lu, "elimine": f.elimine, "hote": f.peer == 1})
+		liste.append({"c": f.c, "pseudo": f.pseudo, "connecte": f.connecte, "lu": f.lu, "elimine": f.elimine,
+			"hote": f.peer == 1, "niveau": f.niveau})
 	return {
-		"nom": nom, "phase": phase, "options": options.duplicate(), "joueurs": liste,
-		"actives": _disponibles(false, 24).size() + _disponibles(true, 24).size(), "total_quetes": Donnees.QUETES.size(),
+		"nom": nom, "jeu": jeu, "max": _max(), "phase": phase, "options": options.duplicate(), "joueurs": liste,
+		"actives": _disponibles(false, 24).size() + _disponibles(true, 24).size(), "total_quetes": Donnees.quetes(jeu).size(),
 		"actif": destin.actif.duplicate(), "destin_base": destin.base, "destin_prochain": destin.prochain,
 		"pantheon": pantheon.duplicate(true), "historique": historique.slice(0, 10),
 	}
@@ -233,7 +254,7 @@ func maj_tous() -> void:
 	if hors_ligne and phase == "salon":
 		var cfg := ConfigFile.new()
 		cfg.load(FICHIER_HOTE)
-		cfg.set_value("animateur", "joueurs", _fiches().map(func(f): return {"c": f.c, "pseudo": f.pseudo}))
+		cfg.set_value("animateur", "joueurs", _fiches().map(func(f): return {"c": f.c, "pseudo": f.pseudo, "niveau": f.niveau}))
 		cfg.save(FICHIER_HOTE)
 
 
@@ -271,15 +292,16 @@ func _quetes_pour(f, pour_jugement: bool) -> Array:
 		if qj.partenaire >= 0:
 			subs["{P}"] = _tok(qj.partenaire)
 		var objs := []
-		for o in q.objectifs:
+		var niveau: int = qj.get("niveau", Donnees.NIVEAU_DEFAUT)
+		for o in Donnees.objectifs(q, niveau):
 			var t: String = o
 			for k in subs:
 				t = t.replace(k, subs[k])
 			objs.append(t)
-		var cat = Donnees.CATEGORIES.get(q.cat, Donnees.CATEGORIES.defi)
+		var cat = Donnees.categories(jeu)[q.cat]
 		liste.append({
 			"type": qj.type, "cat": q.cat, "cat_nom": cat.nom, "icone": cat.icone, "titre": q.titre,
-			"recit": q.get("recit", ""), "objectifs": objs, "points": q.points,
+			"recit": q.get("recit", ""), "objectifs": objs, "points": q.points, "niveau": niveau,
 			"peut_changer": not pour_jugement and phase == "revelation" and restants > 0 and qj.partenaire < 0,
 			"changes_restants": restants,
 		})
@@ -289,7 +311,7 @@ func _quetes_pour(f, pour_jugement: bool) -> Array:
 # ---------------------------------------------------------------- tirage des quêtes
 
 func _disponibles(secondaire: bool, n: int) -> Array:
-	return Donnees.QUETES.filter(func(q):
+	return Donnees.quetes(jeu).filter(func(q):
 		return not off.has(q.id) and (q.cat == "defi") == secondaire and q.get("min", 2) <= n and q.get("cibles", 0) <= n - 1)
 
 
@@ -315,8 +337,8 @@ func _tirage(liste: Array) -> Array:
 	return res
 
 
-static func _nouvelle(q, type: String, partenaire: int) -> Dictionary:
-	return {"id": q.id, "type": type, "cibles": [], "partenaire": partenaire}
+static func _nouvelle(q, type: String, partenaire: int, niveau: int) -> Dictionary:
+	return {"id": q.id, "type": type, "cibles": [], "partenaire": partenaire, "niveau": niveau}
 
 
 func distribuer() -> String:
@@ -324,6 +346,8 @@ func distribuer() -> String:
 	var n := fiches.size()
 	if n < 2:
 		return "Il faut au moins 2 joueurs pour distribuer les quêtes."
+	if n > _max():
+		return "Vous êtes %d, mais les quêtes de %s sont prévues pour %d joueurs au plus." % [n, Donnees.jeu(jeu).nom, _max()]
 	var principales := _disponibles(false, n)
 	var solos := _tirage(principales.filter(func(q): return not q.get("duo", false)))
 	# Une réserve trop petite permettrait à l'hôte de deviner les quêtes des autres : on exige un minimum.
@@ -354,16 +378,17 @@ func distribuer() -> String:
 			var q = duos.pop_back()
 			var a = libres.pop_back()
 			var b = libres.pop_back()
-			a.quetes.append(_nouvelle(q, "principale", b.c))
-			b.quetes.append(_nouvelle(q, "principale", a.c))
+			var niveau := mini(a.niveau, b.niveau) # une quête commune se joue au niveau du moins expérimenté
+			a.quetes.append(_nouvelle(q, "principale", b.c, niveau))
+			b.quetes.append(_nouvelle(q, "principale", a.c, niveau))
 	for i in libres.size():
-		libres[i].quetes.append(_nouvelle(solos[i % solos.size()], "principale", -1))
+		libres[i].quetes.append(_nouvelle(solos[i % solos.size()], "principale", -1, libres[i].niveau))
 	if options.secondaire:
 		var defis := _tirage(_disponibles(true, n))
 		var ordre := fiches.duplicate()
 		ordre.shuffle()
 		for i in ordre.size():
-			ordre[i].quetes.append(_nouvelle(defis[i % defis.size()], "secondaire", -1))
+			ordre[i].quetes.append(_nouvelle(defis[i % defis.size()], "secondaire", -1, ordre[i].niveau))
 	_choisir_cibles(fiches)
 	phase = "revelation"
 	horloge = {"cumul": 0, "depuis": -1}
@@ -467,7 +492,7 @@ func changer_quete(peer: int, index: int) -> void:
 	if choix.is_empty():
 		return
 	f.rejetees.append(f.quetes[index].id)
-	f.quetes[index] = _nouvelle(choix.pick_random(), f.quetes[index].type, -1)
+	f.quetes[index] = _nouvelle(choix.pick_random(), f.quetes[index].type, -1, f.niveau)
 	f.changes += 1
 	_choisir_cibles(_fiches())
 	sauver()
@@ -532,7 +557,7 @@ func tic() -> void:
 
 func declencher() -> void:
 	var vivants := _fiches().filter(func(f): return not f.elimine)
-	var possibles := Donnees.DESTIN.filter(func(e):
+	var possibles := Donnees.destins(jeu).filter(func(e):
 		return e.get("joueurs", 0) <= vivants.size() and (not e.has("duree") or destin.actif.is_empty()))
 	var frais := possibles.filter(func(e): return not destin.recents.has(e.id))
 	if not frais.is_empty():
@@ -551,7 +576,7 @@ func declencher() -> void:
 		var cat_nom := "inconnue"
 		for qj in cibles[0].quetes:
 			if qj.type == "principale" and _index.has(qj.id):
-				cat_nom = Donnees.CATEGORIES[_index[qj.id].cat].nom
+				cat_nom = Donnees.categories(jeu)[_index[qj.id].cat].nom
 		subs["{CAT}"] = cat_nom
 	var t := temps()
 	var duree: int = e.get("duree", 0)
@@ -760,7 +785,7 @@ func _proclamer() -> void:
 		p.victoires += int(l.victoire)
 		p.poignards += int(l.poignard)
 		pantheon[cle] = p
-	historique.push_front({"date": Time.get_datetime_string_from_system(false, true), "duree": temps(), "lignes": lignes})
+	historique.push_front({"jeu": jeu, "date": Time.get_datetime_string_from_system(false, true), "duree": temps(), "lignes": lignes})
 	historique = historique.slice(0, 30)
 	resultats = {"lignes": lignes, "duree": temps()}
 	phase = "resultats"
@@ -808,6 +833,12 @@ func action_hote(action: String, arg: Variant = null) -> void:
 				options.merge(arg, true)
 				_normaliser_options()
 				_sauver_hote()
+				maj_tous()
+		"jeu":
+			if phase == "salon" and Donnees.existe(str(arg)) and arg != jeu:
+				_definir_jeu(arg)
+				r.profil.jeu = jeu
+				r.sauver_profil()
 				maj_tous()
 		"participer":
 			if phase != "salon":
@@ -905,7 +936,8 @@ func action_hote(action: String, arg: Variant = null) -> void:
 				_retour_salon()
 		"grimoire":
 			if arg is Array:
-				off = arg.duplicate()
+				# Le grimoire ne montre que le jeu en cours : on garde ce qui est désactivé pour les autres.
+				off = off.filter(func(x): return not _index.has(x)) + arg
 				_sauver_hote()
 				maj_tous()
 
@@ -921,7 +953,7 @@ func sauver() -> void:
 	var fa := FileAccess.open_encrypted_with_pass(_fichier, FileAccess.WRITE, CLE)
 	if fa == null:
 		return
-	fa.store_var({"id": id, "nom": nom, "phase": phase, "options": options, "joueurs": joueurs,
+	fa.store_var({"id": id, "jeu": jeu, "nom": nom, "phase": phase, "options": options, "joueurs": joueurs,
 		"horloge": {"cumul": temps(), "depuis": -1}, "destin": destin, "jugement": jugement})
 	fa.close()
 
@@ -936,6 +968,7 @@ func _charger_partie() -> void:
 		return
 	id = d.id
 	nom = d.nom
+	_definir_jeu(d.get("jeu", Donnees.JEU_DEFAUT))
 	phase = d.phase
 	options.merge(d.options, true)
 	_normaliser_options()
@@ -949,6 +982,8 @@ func _charger_partie() -> void:
 			f.changes = 1 if f.get("change", false) else 0
 			f.rejetees = []
 			f.erase("change")
+		if not f.has("niveau"):
+			f.niveau = Donnees.NIVEAU_DEFAUT
 		if hors_ligne:
 			_prochain_virtuel = maxi(_prochain_virtuel, f.peer + 1)
 		else:
@@ -987,7 +1022,7 @@ func effacer_pantheon() -> void:
 
 ## Ajoute un joueur sans PC : l'animateur gère sa couleur, son pseudo et lui montre ses quêtes.
 func ajouter_virtuel(pseudo: String) -> void:
-	if not hors_ligne or phase != "salon" or joueurs.size() >= r.MAX_JOUEURS:
+	if not hors_ligne or phase != "salon" or joueurs.size() >= _max():
 		return
 	var peer := _prochain_virtuel
 	_prochain_virtuel += 1

@@ -1,7 +1,7 @@
 ## Pendant la partie : révélation des quêtes (chacun sur son écran), puis le jeu avec l'horloge et le destin.
 extends RefCounted
 
-const T := preload("res://scripts/theme_wc3.gd")
+const T := preload("res://scripts/theme_jeu.gd")
 const W := preload("res://scripts/widgets.gd")
 const Salon := preload("res://scripts/ecran_salon.gd")
 const Animateur := preload("res://scripts/ecran_animateur.gd")
@@ -122,7 +122,7 @@ static func jeu(m) -> Control:
 			m.confirmer("Remettre à zéro ?", "L’horloge repart de 00:00.", "Remettre à zéro", func(): Reseau.hote("horloge_zero")), "", 16))
 		horloge.add_child(hb)
 		if not marche and Reseau.temps() == 0:
-			var a := W.paragraphe("Lance l’horloge au moment où la partie démarre dans Warcraft III.", "Doux", 14)
+			var a := W.paragraphe(Reseau.infos_jeu().horloge, "Doux", 14)
 			a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			horloge.add_child(a)
 	elif not Reseau.horloge_en_marche():
@@ -187,7 +187,7 @@ static func _destin(m, s: Dictionary) -> Control:
 		fond.border_color = T.METAL[2]
 		fond.set_border_width_all(1)
 		var plein := StyleBoxFlat.new()
-		plein.bg_color = Color("8e1c1c")
+		plein.bg_color = Color("8e1c1c") if T.STYLE == "pierre" else T.METAL[1]
 		barre.add_theme_stylebox_override("background", fond)
 		barre.add_theme_stylebox_override("fill", plein)
 		var base: int = s.get("destin_base", 0)
@@ -219,11 +219,11 @@ static func _liste_joueurs(s: Dictionary) -> Control:
 		if j.elimine:
 			var tr := TextureRect.new()
 			tr.texture = W.icone("crane", 20, "#c9c2b0")
-			tr.tooltip_text = "Éliminé"
+			tr.tooltip_text = Reseau.infos_jeu().sorti.capitalize()
 			ligne.add_child(tr)
 		if Reseau.est_hote():
 			var c: int = j.c
-			ligne.add_child(W.bouton("Revenu" if j.elimine else "Éliminer", func(): Reseau.hote("eliminer", c), "", 12))
+			ligne.add_child(W.bouton("Revenu" if j.elimine else Reseau.infos_jeu().sortir, func(): Reseau.hote("eliminer", c), "", 12))
 		v.add_child(ligne)
 	return W.cadre(v)
 
@@ -236,7 +236,7 @@ static func _chroniques() -> Control:
 	for ev in Reseau.journal.slice(0, 12):
 		var t := W.Orbe._format(ev.t)
 		if ev.type == "debut":
-			v.add_child(W.riche("[color=#a8801c]%s[/color]  [b][color=#fcd20d]%s[/color][/b]\n%s" % [t, W.echappe(ev.titre), W.bb(ev.texte)], 15))
+			v.add_child(W.riche("[color=@sombre]%s[/color]  [b][color=@or]%s[/color][/b]\n%s" % [t, W.echappe(ev.titre), W.bb(ev.texte)], 15))
 		else:
-			v.add_child(W.riche("[color=#a8801c]%s[/color]  [i][color=#b9b09a]%s[/color][/i]" % [t, W.bb(ev.texte)], 14))
+			v.add_child(W.riche("[color=@sombre]%s[/color]  [i][color=@doux]%s[/color][/i]" % [t, W.bb(ev.texte)], 14))
 	return W.cadre(v)
